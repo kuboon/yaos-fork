@@ -1,53 +1,89 @@
-# YAOS: rules for agents
+# YAOS fork: rules for agents
 
-**Completion, 2026-11-15 IST:** the owner narrowed the last recheck to the 14
-remaining failures and two negative-control families. Those cases are now
-green after focused corrections; the final four-case run passed. All 514
-original IDs have retained or replacement passing evidence, plus two new
-owner-theme baselines. See `docs/FINITE-SUITE-RESULT-2026-11-15.md`. Testing is
-finished; do not start another campaign or resume the suspended soak.
+This repository (`kuboon/yaos-fork`) is a fork of `kavinsood/yaos`.
 
-**Current owner authorization, 2026-11-14:** implement the six audited harness
-fixes and run the 88 failed cases plus explicit controls, retaining the 426
-passes. The static selection is `e2e/obsidian/campaigns/finite-failures-20261114.txt`
-(88 failures + 12 controls). Keep the single Bash architecture and one execution
-per selected case; no automatic retries, recovery workers or randomized soak.
+- The default branch is `client-remake`.
+- The upstream `yaos3` branch (the YAOS 3.0.0 rewrite) is merged in from time to time.
+- The fork's own work:
+  - `mcp/`: a remote MCP server on a Cloudflare Worker (see `mcp/README.md`).
+  - Fixes for failures found by the deterministic sim.
+  - The sim CI: `.github/workflows/ci.yml` and the nightly `.github/workflows/sim-soak.yml`.
 
-**Owner amendment, 2026-11-14: finite suite only.** The 24-hour randomized soak
-is suspended indefinitely. Use `run_finite_suite.sh`: sequential cases, no
-retries or recovery, archive each failure and continue independent cases, then
-exit nonzero if anything failed. UI input must target actual DOM nodes. This
-amendment overrides older release-gate/recovery instructions below. After the
-first runner failure, the owner explicitly authorized label/cleanup corrections
-and a fresh run. Each case still runs once; no automatic retry or recovery.
+## Upstream documents
 
-**Owner STOP, 2026-11-14: automatic recovery is revoked.** All testing is stopped.
-Do not recreate the supervisor, queue wrappers, timers or automatic retry workers.
-A failed test must preserve its logs/raw evidence, exit nonzero, and wait for a
-human. Do not restart testing without a new explicit owner instruction. This
-policy overrides the historical scheduling and recovery amendments below.
+These upstream files describe the upstream owner's process, not this fork's:
 
-Taking over on the Linux machine? Start with [docs/handoff/HANDOFF.md](docs/handoff/HANDOFF.md): the premise, what is solved,
-what is left, and where everything is.
+- `docs/REAL-APP-*.md`, `docs/FINITE-SUITE*`, `docs/handoff/`
+- the native Obsidian harness, `e2e/obsidian/`
 
-Read [docs/REAL-APP-TESTING.md](docs/REAL-APP-TESTING.md) next. It is the charter, and it overrides older habits.
+They run real Obsidian on that owner's Linux bench, which this fork does not have. Their status notes, stop orders and "push to `kavinsood/yaos-real-app`" instructions are the upstream owner's. They do not apply here.
 
-- Only a run of real Obsidian proves a fix: `e2e/obsidian/`, raw CDP, real input, with a Node `fs` oracle. Sim
-  and unit tests are pre-filters only.
-- Data loss stops dependent testing: root cause, fix, a real-app regression. Never park it, and never list it as a
-  remaining gap.
-- Use [docs/REAL-APP-RETRY.md](docs/REAL-APP-RETRY.md), the owner's 2026-11-08 testing-strategy amendment:
-  preserve and classify failures, stop dependent testing for possible data loss, retain unaffected verified passes,
-  and collect independent failures where later results remain meaningful. Do not blindly retry a failed run or
-  repeat the complete suite after a harness-only correction.
-  The 2026-11-13 amendment permits focused native harness-fix proof followed by
-  randomized restart, with broader affected revalidation deferred to the final gate.
+Read them for design background and for what a real-app failure looked like. `docs/architecture.md`, `docs/sync-contract.md` and `docs/client-remake/` describe the system itself.
 
-- No feature or optimization work until the release gate in the charter is passed.
-- Never weaken a check. No backcompat shims; delete dead code.
-- Never touch the owner's Obsidian profile or vaults. Bench devices live under `~/yaos-bench`.
-- One experiment at a time, at most three bench Obsidian instances, and no parallel sim fan-out (`YAOS_SIM_JOBS=1`,
-  `YAOS_TEST_JOBS=1` while anything else runs). Check `uptime` first.
-- Push work to the private repo `kavinsood/yaos-real-app` often. Never push to the public `kavinsood/yaos` or
-  `kavinsood/yaos-relay` without the owner. No Co-Authored-By trailer.
-- No real-time waits in tests. Never `npm ci` through a symlinked `node_modules`.
+## Git
+
+- Work on a branch and open a pull request into `client-remake`.
+- Merge only when the repository owner asks.
+- Never push to any `kavinsood/*` repository.
+- To take in upstream work, fetch `https://github.com/kavinsood/yaos.git yaos3` and merge it in its own PR.
+  - Resolve conflicts by keeping both sides' intent.
+  - Then run the full checks below: textual merges can still conflict in meaning.
+
+## Before pushing
+
+Run what CI runs for the parts you touched:
+
+| CI job | Commands |
+| --- | --- |
+| build | `npm run build` (includes the plugin smoke test), `npm run typecheck:tests`, `npm run guard:no-any`, `npm run guard:no-tracked-generated-artifacts`, `npm run test:ci`, `npm --prefix server run typecheck` |
+| client | `npm run typecheck:client`, `npm run lint`, `npm run check:deps`, `npm run guard:no-real-time`, `npm run test:client` |
+| mcp | `npm --prefix mcp run typecheck`, `npm --prefix mcp test`, `npm --prefix mcp run check:deploy` |
+| sim | `npm run test:sim`, sharded with `YAOS_SIM_SHARD=i/n` |
+
+Known local-only failures, which pass on CI's Node 24:
+
+- On Node 22: the WebCrypto tests `webCryptoSuite1.keys` and `cryptoProbe`.
+- In this container: the `streams-relay` checkpoint case of `test:ci`.
+
+Confirm a failure on `client-remake` before calling it pre-existing.
+
+## Rules
+
+- Never weaken a check, and never skip, disable or quarantine a test.
+- The guards are part of the code:
+  - `guard:no-any`: no `any`, no `as unknown as`, no `@ts-ignore`. Use a narrowing check, or `@ts-expect-error` with a comment saying why.
+  - `guard:no-real-time`: no real clock, timers or randomness in `src/core`, `src/engine` or `src/protocol`.
+  - `check:deps`
+- Upstream code that breaks a guard is fixed here, not exempted.
+- Data loss is never parked. Find the root cause, fix it, and add a regression test.
+- No backcompat shims; delete dead code.
+- Never `npm ci` through a symlinked `node_modules`.
+
+## The sim
+
+`src/sim` is a deterministic multi-device simulator: a virtual clock, a seeded random, fault injection and a hostile device.
+
+Commands:
+
+- `npm run test:sim` runs the fixed seeds and the slow regression plans.
+  - `YAOS_SIM_FIRST` / `YAOS_SIM_SEEDS` choose other seeds.
+  - `YAOS_SIM_SHARD` splits the run.
+- `npm run sim:soak -- --minutes N --master-seed S` runs random seeds under random profiles until the time runs out.
+- `npm run sim:replay -- <file>.json` replays a failure file. Add `--full` for the unminimized plan.
+
+The nightly soak workflow runs a soak on every core and a 1000-seed sweep of the CI matrices. It runs only when something the sim exercises changed since the last successful night.
+
+Each failure appears in three places:
+
+- the `[pN]` log lines
+- the job summary
+- the `sim-failures-<run id>` artifact
+
+The minimized failure JSON is also printed in the log between `sim-failure begin` and `sim-failure end` lines, so it can be replayed without the artifact.
+
+Every sim fix lands with two things (see `src/sim/regressions/README.md`):
+
+1. A focused test of the mechanism.
+2. The minimized plan in `src/sim/regressions/`, under `slow/` if it takes more than about 10 s. The plan must fail with the fix reverted.
+
+A sim pass does not prove a fix in real Obsidian. Say what was and was not verified.
