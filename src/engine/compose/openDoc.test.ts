@@ -17,7 +17,7 @@ test("sibling openDoc replies wait for the shared replica pin", async () => {
 	let pins = 0;
 	let pinned = false;
 	const entry = { docId, kind: "markdown", state: "live", body: null };
-	const rt = {
+	const fake = {
 		engine: { bound },
 		rec: { ctx: {
 			classify: () => ({ excluded: false, kind: "markdown", pathKey: path }),
@@ -26,7 +26,10 @@ test("sibling openDoc replies wait for the shared replica pin", async () => {
 		} },
 		port: { view: () => ({ remote: new Map([[docId, entry]]), remoteByPathKey: new Map([[path, docId]]) }) },
 		log: { bind: async () => { pins++; await pin; pinned = true; } },
-	} as unknown as VaultRuntime;
+	};
+	// A partial runtime on purpose: openDoc reads only rec.ctx, engine.bound, port.view and log.bind here.
+	// @ts-expect-error -- the fake leaves out every other VaultRuntime member and uses plain strings for paths.
+	const rt: VaultRuntime = fake;
 	const answered: number[] = [];
 	const open = (id: number) => openDoc(rt, path, id).then((result) => {
 		answered.push(id);

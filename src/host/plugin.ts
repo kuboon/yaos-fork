@@ -7,7 +7,8 @@
  */
 
 import { Notice, Platform, Plugin } from "obsidian";
-import { DesktopQuitGuard, type NativeQuitWindow } from "./desktopQuitGuard";
+import { DesktopQuitGuard } from "./desktopQuitGuard";
+import { currentElectronWindow } from "./electronWindow";
 import { createWorkerHostTransport } from "../protocol/workerTransport";
 import { workerScript } from "./bundleSource";
 import { codeMirrorEditors, collabExtension } from "./collab";
@@ -28,7 +29,7 @@ import { obsidianRequest } from "./ui/obsidianEnv";
 import { resumePendingEnrollment, type ResumedEnrollment } from "./ui/pairFlow";
 import { leaveGrant } from "./ui/pairing";
 import { registerUi } from "./ui/registerUi";
-import { LocalUndo, installLocalUndo, type NativeFiles } from "./localUndo";
+import { LocalUndo, installLocalUndo, isNativeFiles } from "./localUndo";
 import { LocalUndoModal } from "./ui/localUndoModal";
 import { installFolderWatchers } from "./folderWatchers";
 
@@ -74,9 +75,8 @@ export default class YaosPlugin extends Plugin {
 		const vaultApi: VaultApi = app.vault;
 		const pluginDir = this.manifest.dir ?? `${app.vault.configDir}/plugins/${this.manifest.id}`;
 		const clock = browserClock();
-		const desktop = window as unknown as { electron: { remote: { getCurrentWindow(): NativeQuitWindow & { webContents: { session: { flushStorageData(): void } } } } } };
-		const nativeWindow = Platform.isDesktopApp ? desktop.electron.remote.getCurrentWindow() : null;
-		if (nativeWindow && typeof nativeWindow.webContents?.session?.flushStorageData !== "function") throw new Error("YAOS: desktop secret persistence is unavailable; sync was not started");
+		const nativeWindow = Platform.isDesktopApp ? currentElectronWindow(window) : null;
+		if (Platform.isDesktopApp && !nativeWindow) throw new Error("YAOS: desktop secret persistence is unavailable; sync was not started");
 		if (Platform.isDesktopApp && Platform.isLinux) {
 			const dispose = await installFolderWatchers(app.vault.adapter, (error) => {
 				new Notice(`YAOS stopped because folder observation failed: ${errorMessage(error)}`, 15_000);
@@ -85,11 +85,11 @@ export default class YaosPlugin extends Plugin {
 			this.register(() => this.unloaded.then(dispose, dispose));
 		}
 		if (Platform.isDesktopApp) {
-			const desktopAdapter = app.vault.adapter as unknown as { fsPromises: NativeFiles; getBasePath(): string };
-			for (const method of ["stat", "mkdir", "copyFile", "open", "rename", "unlink", "readdir", "readFile", "writeFile"] as const) {
-				if (typeof desktopAdapter.fsPromises?.[method] !== "function") throw new Error("YAOS: desktop local recovery is unavailable; sync was not started");
-			}
-			const undo = new LocalUndo(desktopAdapter.fsPromises, desktopAdapter.getBasePath(), pluginDir, () => clock.now(), undefined, Platform.isWin);
+			const desktopAdapter = app.vault.adapter;
+			const fsPromises: unknown = "fsPromises" in desktopAdapter ? desktopAdapter.fsPromises : undefined;
+			const basePath: unknown = "getBasePath" in desktopAdapter && typeof desktopAdapter.getBasePath === "function" ? Reflect.apply(desktopAdapter.getBasePath, desktopAdapter, []) : undefined;
+			if (!isNativeFiles(fsPromises) || typeof basePath !== "string") throw new Error("YAOS: desktop local recovery is unavailable; sync was not started");
+			const undo = new LocalUndo(fsPromises, basePath, pluginDir, () => clock.now(), undefined, Platform.isWin);
 			const hook = installLocalUndo(desktopAdapter, undo, (error) => {
 				new Notice(`YAOS blocked a save because its recovery copy failed: ${errorMessage(error)}`, 15_000);
 				void this.controller?.stop();

@@ -3,11 +3,12 @@ import { test } from "node:test";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LocalUndo, installLocalUndo, type NativeFiles } from "./localUndo";
+import { LocalUndo, installLocalUndo, isNativeFiles, type NativeFiles } from "./localUndo";
 
 async function bench(run: (root: string, native: NativeFiles) => Promise<void>): Promise<void> {
+	if (!isNativeFiles(fs)) throw new Error("node:fs/promises lacks a NativeFiles method");
 	const root = await fs.mkdtemp(join(tmpdir(), "yaos-undo-"));
-	try { await run(root, fs as unknown as NativeFiles); } finally { await fs.rm(root, { recursive: true, force: true }); }
+	try { await run(root, fs); } finally { await fs.rm(root, { recursive: true, force: true }); }
 }
 
 test("native overwrite keeps the exact previous binary bytes and recovers to a new file", () => bench(async (root, native) => {

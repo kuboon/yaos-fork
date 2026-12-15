@@ -135,6 +135,7 @@ async function smokePlugin(mainJs, manifest, carrier) {
 		webContents: { session: { flushStorageData() {} } },
 		on: (_name, listener) => nativeCloseListeners.add(listener),
 		removeListener: (_name, listener) => nativeCloseListeners.delete(listener),
+		setEnabled() {},
 	};
 	g.window = eventTarget({ setTimeout, clearTimeout, setInterval, clearInterval, electron: { remote: { getCurrentWindow: () => nativeWindow } } });
 	console.debug = (...a) => logged.push(a.join(" "));

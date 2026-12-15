@@ -14,6 +14,13 @@ export interface NativeFiles {
 	readFile(path: string, encoding: "utf8"): Promise<string>;
 	writeFile(...args: unknown[]): Promise<unknown>;
 }
+const NATIVE_FILE_METHODS = ["stat", "mkdir", "copyFile", "open", "rename", "unlink", "readdir", "readFile", "writeFile"] as const;
+/** Node's fs/promises (the desktop adapter's fsPromises), checked method by method. */
+export function isNativeFiles(x: unknown): x is NativeFiles {
+	if (typeof x !== "object" || x === null) return false;
+	const o = x as Record<string, unknown>;
+	return NATIVE_FILE_METHODS.every((m) => typeof o[m] === "function");
+}
 export interface UndoEntry {
 	readonly id: string;
 	readonly path: string;
