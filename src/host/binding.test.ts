@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DocId } from "../core/types";
-import { TEXT_CHUNK_UNITS } from "../protocol/utf16";
+import { decodeUtf16, TEXT_CHUNK_UNITS } from "../protocol/utf16";
+import { MAX_RECOVERY_BYTES } from "./bodyClient";
 import { BindingManager } from "./binding";
 import { VirtualClock } from "../sim/clock";
 import { SimBodyEngine } from "../sim/bodyEngine";
@@ -9,7 +10,7 @@ import { simHashOracle } from "../sim/hash";
 import { SimVault } from "../sim/vault";
 import { SimWorkspace } from "../sim/workspace";
 
-function setup() {
+function setup(fatal: (message: string) => void = (message) => { throw new Error(message); }) {
 	const clock = new VirtualClock();
 	clock.onError = (e) => {
 		throw e;
@@ -18,7 +19,7 @@ function setup() {
 	const ws = new SimWorkspace({ clock, vault });
 	const engine = new SimBodyEngine(clock);
 	const notices: string[] = [];
-	const bm = new BindingManager({ workspace: ws, vault, clock, link: engine.link, notice: (_l, code) => notices.push(code) });
+	const bm = new BindingManager({ workspace: ws, vault, clock, link: engine.link, fatal, notice: (_l, code) => notices.push(code) });
 	engine.bm = bm;
 	vault.onEvent((e) => bm.onVaultEvent(e));
 	return { clock, vault, ws, engine, bm, notices };
@@ -33,6 +34,105 @@ function file(s: ReturnType<typeof setup>, path: string, text: string): DocId {
 	s.vault.userWrite(path, text);
 	return s.engine.add(path, text);
 }
+
+test("an opaque external reload leaves character collaboration and displays the native file", async () => {
+	const s = setup(), id = file(s, "a.md", "old text");
+	s.bm.start();const view = s.ws.openFile("a.md")!;await s.clock.advance(10);
+	const incoming = "---\nexcalidraw-plugin: parsed\n---\nold text\nencoded drawing\n";
+	// Native conversion's setViewData(clear=false) is intercepted until the worker classifies it.
+	s.engine.delay = () => 1000;
+	view.setViewData(incoming, false);
+	await s.clock.advance(10);
+	s.engine.link.openDoc = async () => ({ t: "notBindable", reason: "not-markdown" });
+	s.bm.onDocRetarget(id, { t: "opaque" });
+	await s.clock.advance(10);
+	assert.equal(s.bm.slotState(view.viewId), "waiting");
+	assert.equal(view.editorDoc()?.toString(), incoming);
+	s.bm.stop();
+});
+
+test("quit waits for attachment and the typing buffered before bound to be acknowledged", async () => {
+	const s = setup();
+	const { clock, ws, engine, bm } = s;
+	file(s, "a.md", "hello");
+	engine.delay = () => 30;
+	bm.start();
+	const v = ws.openFile("a.md")!;
+	await clock.advance(65);
+	assert.equal(bm.slotState(v.viewId), "attaching");
+	v.edit(5, 0, " early typing");
+	let done = false;
+	const quitting = bm.settle().then(() => { done = true; });
+	await clock.advance(30);
+	assert.equal(done, false, "the upload and pre-bound typing are still outstanding");
+	assert.equal(engine.count("bodyReady"), 0, "disk merge stays blocked while pre-bound typing is unconfirmed");
+	await clock.advance(150);
+	await quitting;
+	assert.equal(engine.text("a.md"), "hello early typing");
+	assert.equal(done, true);
+	assert.equal(engine.count("bodyReady"), 1, "readiness follows the initial typing acknowledgement");
+	bm.stop();
+});
+
+test("a fatal stop rejects the quit wait instead of acknowledging uncommitted editor work", async () => {
+	const s = setup();
+	file(s, "a.md", "hello");
+	s.engine.delay = () => 100;
+	s.bm.start();
+	s.ws.openFile("a.md");
+	const rejected = assert.rejects(s.bm.settle(), /stopped before the quit checkpoint/);
+	s.bm.stop();
+	await rejected;
+});
+
+test("the recovery limit stops the engine while retaining the confirmed tail for its replacement", async () => {
+	const failures: string[] = [];
+	const s = setup((message) => { failures.push(message); s.bm.stop(); });
+	const docId = file(s, "limit.md", "base");
+	s.bm.start();
+	const view = s.ws.openFile("limit.md")!;
+	await s.clock.advance(5);
+	const bytes = new Uint8Array(MAX_RECOVERY_BYTES + 1);
+	s.bm.onBody(docId, { t: "entry", from: 0, to: 1, changes: [4], length: 4, origin: "remote", author: null, recovery: bytes }, bytes.length);
+	assert.equal(failures.length, 1);
+	assert.match(failures[0]!, /waiting to be saved/);
+	assert.equal(s.bm.slotState(view.viewId), null);
+	const engine = new SimBodyEngine(s.clock);
+	engine.add("limit.md", "base");
+	const next = new BindingManager({ workspace: s.ws, vault: s.vault, clock: s.clock, link: engine.link, fatal: (message) => assert.fail(message), notice: () => undefined });
+	engine.bm = next;
+	next.start();
+	await s.clock.advance(5);
+	const attach = engine.posts.find((m) => m.t === "bodyAttach");
+	assert.ok(attach?.t === "bodyAttach");
+	assert.equal(attach.recovery[0]?.byteLength, bytes.byteLength);
+	assert.notEqual(attach.recovery[0]?.buffer, bytes.buffer, "the retained original is never transferred away");
+	next.stop();
+});
+
+test("a replacement manager carries the surviving editor's confirmed replica across an engine restart", async () => {
+	const s = setup();
+	file(s, "a.md", "hello");
+	s.bm.start();
+	const view = s.ws.openFile("a.md")!;
+	await s.clock.advance(5);
+	view.edit(5, 0, " confirmed");
+	await s.clock.advance(50);
+	view.edit(view.getText().length, 0, " pending");
+	s.bm.stop();
+	const engine = new SimBodyEngine(s.clock);
+	engine.add("a.md", "hello confirmed");
+	const replacement = new BindingManager({ workspace: s.ws, vault: s.vault, clock: s.clock, link: engine.link, fatal: (message) => { throw new Error(message); }, notice: () => undefined });
+	engine.bm = replacement;
+	replacement.start();
+	await s.clock.advance(5);
+	const attach = engine.posts.find((m) => m.t === "bodyAttach");
+	assert.ok(attach?.t === "bodyAttach" && attach.base !== null);
+	const base = engine.posts.filter((m) => m.t === "textChunk" && m.uploadId === attach.base)
+		.map((m) => m.t === "textChunk" ? decodeUtf16(m.bytes) : "").join("");
+	assert.equal(base, "hello confirmed");
+	replacement.stop();
+});
 
 test("binding: bind uploads the editor once; typing coalesces into one push of the change only; remote entries are not echoed", async () => {
 	const s = setup();
@@ -249,7 +349,7 @@ test("binding: a view still opening drops a bound sibling's preview (no double m
 	assert.equal(n2.getText(), "xnew\n", "not bound: Obsidian's own quick preview applies");
 });
 
-test("binding: onSaveRead posts a save mark naming the mirror version and the newest push", async () => {
+test("binding: onSaveRead posts a save mark naming the mirror version and the unconfirmed changes", async () => {
 	const s = setup();
 	const { clock, ws, engine, bm } = s;
 	file(s, "a.md", "x");
@@ -264,7 +364,7 @@ test("binding: onSaveRead posts a save mark naming the mirror version and the ne
 	const pushes = engine.posts.flatMap((m) => (m.t === "bodyPush" ? [m] : []));
 	assert.equal(marks.length, 1);
 	assert.equal(pushes.length, 1);
-	assert.equal(marks[0]?.seq, pushes[0]?.seq);
+	assert.deepEqual(marks[0]?.pending, pushes[0]?.changes);
 	assert.equal(marks[0]?.version, pushes[0]?.base);
 	assert.equal(bm.stats.saveMarks, 1);
 });
@@ -449,7 +549,7 @@ test("binding: a stray retarget holds the view's saves until it binds the file's
 	assert.ok(v);
 	await clock.advance(5);
 	assert.equal(bm.slotState(v.viewId), "bound");
-	v.path = "z.md";
+	v.moveFile("z.md");
 	engine.delay = () => 400; // the re-open is slow: a save meanwhile must not write x's text over z.md
 	bm.onDocRetarget(x, { t: "renamed", path: "z.md" as never, stray: true });
 	v.edit(0, 3, "ONE"); // typed since the retarget, on a line both docs share
@@ -494,7 +594,7 @@ test("binding: a view that goes away while a stray retarget holds its saves send
 		const v = ws.openFile("x.md");
 		assert.ok(v);
 		await clock.advance(5);
-		v.path = "z.md";
+		v.moveFile("z.md");
 		engine.delay = () => 400;
 		bm.onDocRetarget(x, { t: "renamed", path: "z.md" as never, stray: true });
 		for (let i = 0; i < 100 && bm.slotState(v.viewId) !== phase; i++) await clock.advance(50);
@@ -517,7 +617,7 @@ test("binding: held text needs no engine: a stray view whose re-open never answe
 	const v = ws.openFile("x.md");
 	assert.ok(v);
 	await clock.advance(5);
-	v.path = "z.md";
+	v.moveFile("z.md");
 	engine.delay = () => 1e12; // the engine is gone: openDoc never answers
 	bm.onDocRetarget(x, { t: "renamed", path: "z.md" as never, stray: true });
 	v.edit(0, 3, "ONE");
@@ -541,7 +641,7 @@ test("binding: the host stopping while a stray view is held keeps its text in a 
 	const v = ws.openFile("x.md");
 	assert.ok(v);
 	await clock.advance(5);
-	v.path = "z.md";
+	v.moveFile("z.md");
 	engine.delay = () => 400;
 	bm.onDocRetarget(x, { t: "renamed", path: "z.md" as never, stray: true });
 	v.edit(0, 3, "ONE"); // not saved yet (2 s debounce)

@@ -13,10 +13,17 @@
 
 import type { DocId, PathKey, VaultPath } from "../../core/types";
 import type { BodyChanges, BodyEvent, DocUpdateOrigin, EngineToMain } from "../../protocol/messages";
-import { changesInsertedLength } from "../body/textChanges";
+import { applyToString, changesInsertedLength } from "../body/textChanges";
 
 /** Save candidates kept per doc (texts a save of some view wrote or may still write). */
 export const SAVE_CANDIDATES = 4;
+/**
+ * Replica texts kept per bound doc by version (newest last, as many as the host mirror keeps, bodyClient.ts
+ * MIRROR_HISTORY): what a save mark refers to when the replica has moved on since the editor's version. A burst of
+ * remote changes (a device back from offline) runs the replica far ahead of an editor that applies the entries as
+ * its main thread gets to them.
+ */
+export const RECENT_TEXTS = 512;
 
 export interface BoundDoc {
 	readonly docId: DocId;
@@ -29,6 +36,10 @@ export interface BoundDoc {
 	readonly views: Set<number>;
 	/** Views whose bodyAttach was merged: they get every event. */
 	readonly attached: Set<number>;
+	/** Main has applied bound and received confirmation of its initial buffered edits. */
+	readonly ready: Set<number>;
+	/** Shared replica pin: every open waits before allowing its view to upload/attach. */
+	pin: Promise<void>;
 	version: number;
 	/** The bodyPush being applied (tags its entry). */
 	author: { readonly viewId: number; readonly seq: number } | null;
@@ -44,6 +55,8 @@ export interface BoundDoc {
 	lastReported: string | null;
 	/** Texts a save read from a view while it equalled the replica (newest last). */
 	readonly candidates: string[];
+	/** The replica's text after each of its latest versions (newest last, RECENT_TEXTS). */
+	readonly recent: { readonly version: number; readonly text: string }[];
 	/** checkSaved state (boundDisk.ts). */
 	check: { timer: number | null; queued: boolean; chain: Promise<void> };
 	/** bodyAttach / bodyReload run one after another per doc (an attach may await the synced base). */
@@ -69,7 +82,7 @@ export interface BoundDocsDeps {
 }
 
 export function eventWeight(e: BodyEvent): number {
-	if (e.t === "entry" || e.t === "bound") return 48 + 2 * changesInsertedLength(e.changes);
+	if (e.t === "entry" || e.t === "bound") return 48 + 2 * changesInsertedLength(e.changes) + (e.recovery?.byteLength ?? 0);
 	return 24;
 }
 
@@ -104,15 +117,16 @@ export class BoundDocs {
 		const first = !b;
 		if (!b) {
 			b = {
-				docId, path, views: new Set(), attached: new Set(), version: this.lastVersion.get(docId) ?? 0,
+				docId, path, views: new Set(), attached: new Set(), ready: new Set(), pin: Promise.resolve(), version: this.lastVersion.get(docId) ?? 0,
 				author: null, lastAuthor: null, durable: null, frameFailed: false, diskText: null, lastReported: null,
-				candidates: [], check: { timer: null, queued: false, chain: Promise.resolve() }, ops: Promise.resolve(),
+				candidates: [], recent: [], check: { timer: null, queued: false, chain: Promise.resolve() }, ops: Promise.resolve(),
 			};
 			this.byId.set(docId, b);
 		}
 		b.path = path;
 		b.views.add(viewId);
 		b.attached.delete(viewId);
+		b.ready.delete(viewId);
 		return first;
 	}
 
@@ -122,9 +136,22 @@ export class BoundDocs {
 		if (!b) return false;
 		b.views.delete(viewId);
 		b.attached.delete(viewId);
+		b.ready.delete(viewId);
 		if (b.views.size > 0) return false;
 		this.drop(docId);
 		return true;
+	}
+
+	isReady(docId: DocId): boolean {
+		const b = this.byId.get(docId);
+		return !b || [...b.views].every((id) => b.ready.has(id));
+	}
+
+	markReady(docId: DocId, viewId: number): boolean {
+		const b = this.byId.get(docId);
+		if (!b?.attached.has(viewId) || b.ready.has(viewId)) return false;
+		b.ready.add(viewId);
+		return this.isReady(docId);
 	}
 
 	/** A vault rename `from` -> `to`: views on the file follow it (see BoundDoc.path). */
@@ -148,14 +175,25 @@ export class BoundDocs {
 	}
 
 	/** onBoundText: the replica of a bound doc changed. Runs inside the Yjs transaction (observer phase). */
-	onText(docId: DocId, changes: BodyChanges, length: number, origin: DocUpdateOrigin): void {
+	onText(docId: DocId, changes: BodyChanges, length: number, origin: DocUpdateOrigin, text: () => string | null, recovery: Uint8Array | null = null): void {
 		const b = this.byId.get(docId);
 		if (!b) return;
 		const from = b.version++;
 		const author = origin === "editor" ? b.author : null;
 		b.lastAuthor = author;
 		this.stats.entries++;
-		this.queue(b, { t: "entry", from, to: b.version, changes, length, origin, author });
+		if (b.attached.size > 0) {
+			// Each text is the previous one with the entry's changes applied: slices and concatenations, so a version
+			// costs O(change), not a copy of the document. The first one (or one that does not fit) is read whole.
+			const last = b.recent[b.recent.length - 1];
+			let t = last?.version === from ? applyToString(last.text, changes) : null;
+			if (t === null || t.length !== length) t = text();
+			if (t !== null) {
+				b.recent.push({ version: b.version, text: t });
+				if (b.recent.length > RECENT_TEXTS) b.recent.shift();
+			}
+		}
+		this.queue(b, { t: "entry", from, to: b.version, changes, length, origin, author, recovery: recovery?.slice() ?? null });
 		// Remote rows are stored before they are applied: with no own change pending, this version is committed.
 		if ((origin === "remote" || origin === "provisional") && this.deps.durableNow(docId)) this.markDurable(b, b.version);
 	}
@@ -192,7 +230,8 @@ export class BoundDocs {
 			q.weight += weight;
 		}
 		if (event.t === "reject") this.stats.rejects++;
-		if (q.weight > 4 * this.deps.window()) {
+		// A bind cannot be split. As in pump(), permit one large initial state with nothing queued behind it.
+		if (q.weight > 4 * this.deps.window() && !(q.events.length === 1 && event.t === "bound")) {
 			this.resync(b);
 			return;
 		}
@@ -203,6 +242,7 @@ export class BoundDocs {
 	resync(b: BoundDoc): void {
 		this.queues.delete(b.docId);
 		b.attached.clear();
+		b.ready.clear();
 		this.stats.resyncs++;
 		this.deps.post({ t: "docRetarget", docId: b.docId, change: { t: "resync" } });
 	}

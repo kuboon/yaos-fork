@@ -22,6 +22,7 @@
 import esbuild from "esbuild";
 import { strFromU8, unzipSync } from "fflate";
 import { readFileSync } from "node:fs";
+import * as nativeFiles from "node:fs/promises";
 import { createRequire } from "node:module";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { SmokeWorker, eventTarget, obsidianStub, workerScripts } from "./plugin-smoke-env.mjs";
@@ -101,6 +102,17 @@ async function smokePlugin(mainJs, manifest, carrier) {
 
 	const { FakeObsidianVault } = await loadFakeVault();
 	const vault = new FakeObsidianVault(false);
+	// Recorded desktop shape (1.14.5/1.15.0): an instance-owned fsPromises and getBasePath.
+	// Smoke checks hook installation/disposal only; this fake vault never calls native writes.
+	// The actual pre-overwrite guarantee is exercised by the filesystem and real-app regressions.
+	vault.adapter.fsPromises = nativeFiles;
+	vault.adapter.getBasePath = () => "/yaos-bundle-smoke-no-native-writes";
+	// Recorded Linux adapter shape; the native folder-event guarantee has real-app coverage.
+	vault.adapter.files = { '/': { type: 'folder' } };
+	vault.adapter.watchers = { '/': {} };
+	vault.adapter.startWatchPath = async (path) => { vault.adapter.watchers[path] = {}; };
+	vault.adapter.stopWatchPath = (path) => { delete vault.adapter.watchers[path]; };
+	const nativeRename = vault.adapter.rename;
 	vault.put("hello.md", "hello from the smoke vault");
 	const workspace = { getLeavesOfType: () => [], on: () => ({}), offref() {}, onLayoutReady: (cb) => cb() };
 	// App.loadLocalStorage / saveLocalStorage: the vault registration's storage (the install record).
@@ -118,7 +130,13 @@ async function smokePlugin(mainJs, manifest, carrier) {
 	const logged = [];
 	const origDebug = console.debug;
 	g.document = eventTarget({ visibilityState: "visible", hidden: false });
-	g.window = eventTarget({ setTimeout, clearTimeout, setInterval, clearInterval });
+	const nativeCloseListeners = new Set();
+	const nativeWindow = {
+		webContents: { session: { flushStorageData() {} } },
+		on: (_name, listener) => nativeCloseListeners.add(listener),
+		removeListener: (_name, listener) => nativeCloseListeners.delete(listener),
+	};
+	g.window = eventTarget({ setTimeout, clearTimeout, setInterval, clearInterval, electron: { remote: { getCurrentWindow: () => nativeWindow } } });
 	console.debug = (...a) => logged.push(a.join(" "));
 	const scriptsBefore = workerScripts.length;
 	try {
@@ -149,7 +167,11 @@ async function smokePlugin(mainJs, manifest, carrier) {
 		const scripts = workerScripts.slice(scriptsBefore);
 		plugin.onunload();
 		await plugin.unloaded;
-		for (const d of plugin.disposers.reverse()) d();
+		for (const d of plugin.disposers.reverse()) await d();
+		await Promise.resolve();
+		if (vault.adapter.fsPromises !== nativeFiles) fail("desktop recovery hook leaked after unload");
+		if (vault.adapter.rename !== nativeRename) fail("desktop folder observation hook leaked after unload");
+		if (nativeCloseListeners.size) fail("desktop close listener leaked after unload");
 		if (ctl.runState().phase !== "stopped") fail(`after unload: ${JSON.stringify(ctl.runState())}`);
 		if (logged.join("\n").includes(TOKEN) || saved.notices.join("\n").includes(TOKEN)) fail("grant secret leaked to logs/notices");
 		if (vault.trashed.length !== 0 || vault.text("hello.md") !== "hello from the smoke vault") fail("smoke run modified the vault");

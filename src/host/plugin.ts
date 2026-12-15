@@ -7,6 +7,7 @@
  */
 
 import { Notice, Platform, Plugin } from "obsidian";
+import { DesktopQuitGuard, type NativeQuitWindow } from "./desktopQuitGuard";
 import { createWorkerHostTransport } from "../protocol/workerTransport";
 import { workerScript } from "./bundleSource";
 import { codeMirrorEditors, collabExtension } from "./collab";
@@ -27,6 +28,9 @@ import { obsidianRequest } from "./ui/obsidianEnv";
 import { resumePendingEnrollment, type ResumedEnrollment } from "./ui/pairFlow";
 import { leaveGrant } from "./ui/pairing";
 import { registerUi } from "./ui/registerUi";
+import { LocalUndo, installLocalUndo, type NativeFiles } from "./localUndo";
+import { LocalUndoModal } from "./ui/localUndoModal";
+import { installFolderWatchers } from "./folderWatchers";
 
 function resumedEnrollmentNotice(r: ResumedEnrollment | null): void {
 	if (r?.ok) new Notice(`YAOS: this device is now paired with ${r.identity.host}.`);
@@ -70,6 +74,29 @@ export default class YaosPlugin extends Plugin {
 		const vaultApi: VaultApi = app.vault;
 		const pluginDir = this.manifest.dir ?? `${app.vault.configDir}/plugins/${this.manifest.id}`;
 		const clock = browserClock();
+		const desktop = window as unknown as { electron: { remote: { getCurrentWindow(): NativeQuitWindow & { webContents: { session: { flushStorageData(): void } } } } } };
+		const nativeWindow = Platform.isDesktopApp ? desktop.electron.remote.getCurrentWindow() : null;
+		if (nativeWindow && typeof nativeWindow.webContents?.session?.flushStorageData !== "function") throw new Error("YAOS: desktop secret persistence is unavailable; sync was not started");
+		if (Platform.isDesktopApp && Platform.isLinux) {
+			const dispose = await installFolderWatchers(app.vault.adapter, (error) => {
+				new Notice(`YAOS stopped because folder observation failed: ${errorMessage(error)}`, 15_000);
+				void this.controller?.stop();
+			});
+			this.register(() => this.unloaded.then(dispose, dispose));
+		}
+		if (Platform.isDesktopApp) {
+			const desktopAdapter = app.vault.adapter as unknown as { fsPromises: NativeFiles; getBasePath(): string };
+			for (const method of ["stat", "mkdir", "copyFile", "open", "rename", "unlink", "readdir", "readFile", "writeFile"] as const) {
+				if (typeof desktopAdapter.fsPromises?.[method] !== "function") throw new Error("YAOS: desktop local recovery is unavailable; sync was not started");
+			}
+			const undo = new LocalUndo(desktopAdapter.fsPromises, desktopAdapter.getBasePath(), pluginDir, () => clock.now(), undefined, Platform.isWin);
+			const hook = installLocalUndo(desktopAdapter, undo, (error) => {
+				new Notice(`YAOS blocked a save because its recovery copy failed: ${errorMessage(error)}`, 15_000);
+				void this.controller?.stop();
+			});
+			this.register(() => { void this.unloaded.then(hook.dispose, hook.dispose); });
+			this.addCommand({ id: "local-recovery", name: "Browse local recovery copies", callback: () => new LocalUndoModal(app, hook.store).open() });
+		}
 		// Main never hashes (DESIGN §d.2, §f.2): vault preconditions are hashed by the running engine. The vault
 		// outlives runtimes (the controller makes a new one per start), so it asks whichever is live.
 		let live: HostRuntime | null = null;
@@ -81,7 +108,8 @@ export default class YaosPlugin extends Plugin {
 		const configDir = new ObsidianConfigDir(vaultApi.adapter, app.vault.configDir);
 		const sideFiles = new ObsidianSideFiles(vaultApi.adapter, pluginDir);
 		const platform = new BrowserPlatform(platformInfoFrom(Platform, navigator as never, typeof Worker !== "undefined"), document, window, navigator);
-		const workspace = new ObsidianWorkspace(app.workspace, codeMirrorEditors);
+		// A view first seen while its leaf loads is looked at again shortly (ObsidianWorkspace: `unsure`).
+		const workspace = new ObsidianWorkspace(app.workspace, codeMirrorEditors, (fn) => void clock.setTimer(50, fn));
 		this.registerEditorExtension(collabExtension());
 		this.register(() => workspace.dispose());
 
@@ -104,10 +132,29 @@ export default class YaosPlugin extends Plugin {
 			clock,
 			// obsidian.d.ts :458 (@since 1.11.4); undefined on an older app, which then holds no key (fail closed).
 			secrets: (app as { secretStorage?: typeof app.secretStorage }).secretStorage ?? null,
+			flushSecrets: nativeWindow ? () => nativeWindow.webContents.session.flushStorageData() : undefined,
 			localStorage,
 			stateDirs: { pluginDir, storeDirs: () => sideFiles.storeDirs() },
 		});
 		this.controller = controller;
+		const quitGuard = nativeWindow ? new DesktopQuitGuard(nativeWindow, window, {
+			prepare: () => controller.prepareQuit(),
+			failed: () => { new Notice("YAOS couldn't finish saving. The app was not reloaded."); },
+		}) : null;
+		this.register(() => quitGuard?.dispose());
+		// Obsidian does not await Plugin.onunload, but its quit Tasks explicitly keep the window alive. Complete
+		// the editor saves and worker checkpoint there, before Electron destroys the worker's pending IDB writes.
+		this.registerEvent(app.workspace.on("quit", (tasks) => {
+			tasks.add(async () => {
+				try {
+					await controller.prepareQuit();
+					quitGuard?.allowClose();
+				} catch (error) {
+					new Notice("YAOS couldn't finish saving. The window will stay open.");
+					throw error;
+				}
+			});
+		}));
 		if (hasLegacyLocalFields(raw)) await controller.rewriteStoredData();
 
 		const host: YaosUiHost = {
