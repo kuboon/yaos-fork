@@ -23,7 +23,7 @@ import type { VaultEvent, VaultStat, WritePrecondition, WriteOutcome, RenameOutc
 import type { ProtocolError } from "./errors";
 import type { StatusSnapshot, DiagnosticsBundle, DeviceCheckMode, DeviceCheckReport } from "./status";
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 7;
 
 export type RequestId = number;
 
@@ -138,8 +138,10 @@ export type BodyChanges = readonly (number | readonly [number, ...string[]])[];
  *  - entry: the replica went from version `from` to `to` = from + 1 by `changes`. `author` is the view whose
  *    bodyPush it is (that view confirms instead of applying); null for remote / provisional / merge changes.
  *    `length` = replica length after (UTF-16 units): an O(1) divergence check on main.
+ *    `recovery` [T] is the actual opaque CRDT update, retained on main until a durable acknowledgement.
  *  - bound: the bodyAttach of view `viewId` whose editor upload is `attach` was merged at `version`: `changes`
  *    turn the uploaded editor text into the replica text (length `length`). Events before it are inside for that view.
+ *    `recovery` [T] is an initial snapshot only when that state is not yet durable; null otherwise.
  *  - reject: the bodyPush `seq` of `viewId` did not fit (an older base, or chained after a push that is not the
  *    newest change); every entry it missed is before it.
  *  - durable: every change up to `version` is in committed storage (the restart merge base, §d.3).
@@ -147,8 +149,8 @@ export type BodyChanges = readonly (number | readonly [number, ...string[]])[];
  *    replica differs from the reloaded text, so the view should save.
  */
 export type BodyEvent =
-	| { readonly t: "entry"; readonly from: number; readonly to: number; readonly changes: BodyChanges; readonly length: number; readonly origin: DocUpdateOrigin; readonly author: { readonly viewId: number; readonly seq: number } | null }
-	| { readonly t: "bound"; readonly viewId: number; readonly attach: number; readonly version: number; readonly changes: BodyChanges; readonly length: number }
+	| { readonly t: "entry"; readonly from: number; readonly to: number; readonly changes: BodyChanges; readonly length: number; readonly origin: DocUpdateOrigin; readonly author: { readonly viewId: number; readonly seq: number } | null; readonly recovery: Uint8Array | null }
+	| { readonly t: "bound"; readonly viewId: number; readonly attach: number; readonly version: number; readonly changes: BodyChanges; readonly length: number; readonly recovery: Uint8Array | null }
 	| { readonly t: "reject"; readonly viewId: number; readonly seq: number; readonly version: number }
 	| { readonly t: "durable"; readonly version: number }
 	| { readonly t: "reloaded"; readonly viewId: number; readonly reload: number; readonly save: boolean };
@@ -273,6 +275,8 @@ export type AttachmentCleanupRefusal =
 export type MainToEngine =
 	| { readonly t: "init"; readonly rid: RequestId; readonly config: EngineInitConfig }
 	| { readonly t: "shutdown"; readonly rid: RequestId }
+	/** Awaited by Obsidian's quit Tasks after saving its views: persist edits and their verified disk bases. */
+	| { readonly t: "prepareQuit"; readonly rid: RequestId }
 	| { readonly t: "lifecycle"; readonly event: LifecycleEvent }
 	| { readonly t: "ping"; readonly rid: RequestId }
 	/** Full listing (complete=true on the last chunk) or incremental re-stats. */
@@ -293,7 +297,7 @@ export type MainToEngine =
 	 * null = the engine's synced base. `saved` = uploaded TextFileView.lastSavedData when the editor had unsaved
 	 * edits, null = the editor text is what Obsidian loaded (the reload merge base).
 	 */
-	| { readonly t: "bodyAttach"; readonly docId: DocId; readonly viewId: number; readonly editor: number; readonly base: number | null; readonly saved: number | null }
+	| { readonly t: "bodyAttach"; readonly docId: DocId; readonly viewId: number; readonly editor: number; readonly base: number | null; readonly saved: number | null; readonly recovery: readonly Uint8Array[] }
 	/**
 	 * Editor changes of view `viewId`, coalesced <= 16 ms; answered by an entry or a reject. `after` = null: against
 	 * replica version `base`; else chained: against the replica right after this view's push `after`, applied only
@@ -307,10 +311,13 @@ export type MainToEngine =
 	 */
 	| { readonly t: "bodyReload"; readonly docId: DocId; readonly viewId: number; readonly reload: number; readonly text: number }
 	/**
-	 * Obsidian read view `viewId` for a save while its text was the replica at `version` (after its own push
-	 * `seq`, null = no push pending): the engine keeps that text as one the disk may hold (absorbed, §d.3).
+	 * Obsidian read view `viewId` for a save: its editor held the replica's text at `version` with the unconfirmed local
+	 * changes `pending` (composed, in that text's coordinates; null = none) on top. The engine keeps that text as one
+	 * the disk may hold (absorbed, §d.3). The replica may be well past `version` by then.
 	 */
-	| { readonly t: "bodySaveMark"; readonly docId: DocId; readonly viewId: number; readonly version: number; readonly seq: number | null }
+	| { readonly t: "bodySaveMark"; readonly docId: DocId; readonly viewId: number; readonly version: number; readonly pending: BodyChanges | null }
+	/** Initial attachment and its buffered edits have been acknowledged on main; disk reconcile may resume. */
+	| { readonly t: "bodyReady"; readonly docId: DocId; readonly viewId: number }
 	/** Body event weight applied on main (returns docCredit window). */
 	| { readonly t: "docCredit"; readonly bytes: number }
 	/** Hash raw bytes the host read (write preconditions, config writes); answered by `hashes`. [T] */
@@ -350,7 +357,7 @@ export type EngineToMain =
 	 * Doc identity changed under a bound view (merged alias, remote rename, delete, freeze), or (`resync`) the
 	 * engine dropped body events past 4x the credit window: the host re-binds those views.
 	 */
-	| { readonly t: "docRetarget"; readonly docId: DocId; readonly change: { readonly t: "renamed"; readonly path: VaultPath; readonly stray?: true } | { readonly t: "merged"; readonly into: DocId } | { readonly t: "frozen"; readonly reason: string } | { readonly t: "resync" } }
+	| { readonly t: "docRetarget"; readonly docId: DocId; readonly change: { readonly t: "renamed"; readonly path: VaultPath; readonly stray?: true } | { readonly t: "merged"; readonly into: DocId } | { readonly t: "frozen"; readonly reason: string } | { readonly t: "resync" } | { readonly t: "opaque" } }
 	/** A path became bindable (e.g. its create was planned): host retries openDoc for open views. */
 	| { readonly t: "bindable"; readonly path: VaultPath }
 	| { readonly t: "readRequest"; readonly rid: RequestId; readonly reads: readonly DiskReadRequest[] }

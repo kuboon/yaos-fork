@@ -194,7 +194,8 @@ export class ComposedEngine {
 		if (this.replaceTimer !== null && this.ports) this.ports.clock.clearTimer(this.replaceTimer);
 		const rt = this.rt;
 		this.rt = null;
-		if (rt) void rt.stop(crash).catch(() => undefined);
+		if (crash) this.link.close();
+		if (rt) void rt.stop().catch(() => undefined);
 		this.reader?.stop();
 		this.reader = null;
 		this.link.close();
@@ -688,6 +689,17 @@ export class ComposedEngine {
 	private async dispatch(m: Exclude<MainToEngine, { t: "ping" | "result" | "error" | "init" }>): Promise<void> {
 		const rt = this.rt;
 		switch (m.t) {
+			case "prepareQuit": {
+				if (rt) {
+					const docs = [...this.bound.byId.values()];
+					await rt.quiesce();
+					await rt.log.flush();
+					for (const b of docs) await this.boundDisk.checkpointSaved(rt, b);
+					if (docs.length) rt.mirror.markDirty();
+				}
+				this.answer(m.rid, { t: "ok" });
+				return;
+			}
 			case "shutdown": {
 				this.rt = null;
 				this.reader?.stop();
@@ -742,6 +754,9 @@ export class ComposedEngine {
 				return;
 			case "bodySaveMark":
 				this.boundBody.saveMark(m);
+				return;
+			case "bodyReady":
+				if (rt) rt.bodyReady(m.docId, m.viewId);
 				return;
 			case "docCredit":
 				this.bound.credit(m.bytes);

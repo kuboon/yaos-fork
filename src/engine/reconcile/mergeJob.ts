@@ -29,6 +29,7 @@ import type * as Y from "yjs";
 import type { ContentHash, DiskFingerprint, LocalEntry, MergeResult, SyncedEntry } from "../../core/types";
 import { canonicalizeMarkdown, exactFingerprint, markdownContentHash } from "../../core/hash/markdownLf";
 import { utf8Decode, utf8ByteLength } from "../../core/codec/lib0";
+import { kindOfFile } from "../../core/fileKind";
 import { merge } from "../../core/merge/merge";
 import { applyEditsTo, minimalDiff } from "../../core/merge/minimalDiff";
 import { isShrinkingOverwrite } from "../../core/plan/brake";
@@ -57,9 +58,11 @@ export function applyMinimalDiff(h: BodyHandle, ytext: Y.Text, from: string, to:
 export async function reconcileContent(env: Env, op: ReconcileOp): Promise<JobOutcome> {
 	const { ctx } = env;
 	if (op.keep) return keepWaiting(env, op);
+	if (ctx.deps.boundReady?.(op.docId) === false) return "deferred";
 	const h = await ctx.log.acquireBody(op.docId, op.kind);
 	if (!h) return "fail";
 	try {
+			if (ctx.deps.boundReady?.(op.docId) === false) return "deferred";
 			await applyOldDeletes(env, op.docId, h);
 			if (op.held) return await publishHeld(env, op, h);
 			return op.kind === "canvas" ? await mergeCanvas(env, op, h) : await mergeMarkdown(env, op, h);
@@ -84,6 +87,12 @@ export async function reconcileContent(env: Env, op: ReconcileOp): Promise<JobOu
 			return "fail";
 		}
 		const port = ctx.deps.hash;
+		// The bytes may have changed format after the planner's hash read.
+		// Reclassify before touching Y.Text; the next plan replaces the identity.
+		if (kindOfFile(op.path, rd.bytes) !== "markdown") {
+			env.scan.markDirty(diskPath, rd.stat);
+			return "fail";
+		}
 		const D = canonicalizeMarkdown(decoded);
 		const F = await exactFingerprint(port, rd.bytes);
 		const s = ctx.synced(docId);
@@ -117,6 +126,7 @@ export async function reconcileContent(env: Env, op: ReconcileOp): Promise<JobOu
 				?? (crdt0 === "" ? "" : !fallback ? null : diskHash === fallback.contentHash ? D : (await markdownContentHash(port, crdt0)) === fallback.contentHash ? crdt0 : null);
 			triedBase = base;
 			await ctx.deps.clock.yieldNow();
+			if (ctx.deps.boundReady?.(docId) === false) return "deferred";
 			const res = merge({ base, disk: D, crdt: crdt0, limits: ctx.mergeLimits });
 			const M = res.kind === "identical" ? D : res.text;
 			let hashM: ContentHash | null = null; // M's markdownContentHash, when the brake took it
@@ -128,6 +138,7 @@ export async function reconcileContent(env: Env, op: ReconcileOp): Promise<JobOu
 				return "held";
 			}
 			// Synchronous section: CAS, apply, capture the version.
+			if (ctx.deps.boundReady?.(docId) === false) return "deferred";
 			if (ytext.toString() !== crdt0) continue;
 			const apply = res.kind === "disk-only" || res.kind === "clean" || res.kind === "conflict";
 			if (apply) applyMinimalDiff(h, ytext, crdt0, res.text);

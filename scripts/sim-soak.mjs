@@ -10,8 +10,12 @@
 //        npm run sim:soak -- --check-coverage FILE...   (sum --coverage-out files of parallel soaks; exit 1 if a key
 //                             outside COVERAGE_OPTIONAL summed to 0)
 // Env:   YAOS_SOAK_MINUTES, YAOS_SOAK_MASTER_SEED (same as the flags)
-// On a violation: ddmin-minimizes the plan and writes DIR/<seed>-<n>.json {seed, config, violations, minimizedPlan,
-// plan, gitSha, masterSeed}; replay with `npm run sim:replay -- DIR/<file>.json`. Exit 1 if any run failed (or, with
+// On a violation: writes DIR/<seed>-<n>.json {seed, config, violations, minimizedPlan, plan, gitSha, masterSeed} at
+// once (minimizedPlan = the whole plan), then ddmin-minimizes the plan for at most MINIMIZE_MINUTES (and not past the
+// budget's end plus that) and rewrites the file; the minimized file is also printed between "sim-failure begin/end"
+// lines, so a failure survives in the log without the artifact. Replay with `npm run sim:replay -- DIR/<file>.json`.
+// A run slower than SLOW_RUN_MINUTES of wall clock is logged with its seed. SIGTERM / SIGINT (the CI step's timeout)
+// stop the soak after printing the summary and writing --coverage-out. Exit 1 if any run failed (or, with
 // --require-coverage, if a stats.coverage counter outside COVERAGE_OPTIONAL summed to 0 over the soak).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -19,6 +23,8 @@ import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const MINIMIZE_MINUTES = 10;
+const SLOW_RUN_MINUTES = 5;
 
 /**
  * Coverage keys a soak may leave at 0 (--require-coverage, --check-coverage): a conflict-copy name taken between pick
@@ -164,6 +170,29 @@ async function main() {
 	let runs = 0, withCoverage = 0;
 	const failures = [];
 	const t0 = Date.now();
+	let current = null;
+	const finish = (interrupted) => {
+		const secs = ((Date.now() - t0) / 1000).toFixed(0);
+		if (interrupted) console.log(`\nsim-soak: ${interrupted} during run #${runs}${current ? ` (${current})` : ""}: stopping`);
+		console.log(`\nsim-soak: ${runs} runs in ${secs}s, ${failures.length} failed (master seed ${o.masterSeed})`);
+		for (const f of failures) console.log(`  ${f}`);
+		let coverageBad = false;
+		if (withCoverage === 0) console.log("coverage: no report carried stats.coverage");
+		else {
+			const keys = [...coverage.keys()].sort();
+			console.log(`coverage (summed over ${withCoverage}/${runs} runs):`);
+			for (const k of keys) console.log(`  ${k}: ${coverage.get(k)}`);
+			const zero = keys.filter((k) => coverage.get(k) === 0);
+			if (zero.length > 0) console.log(`coverage keys never hit: ${zero.join(", ")}`);
+			if (missing(coverage).length > 0) coverageBad = o.requireCoverage;
+		}
+		if (o.requireCoverage && withCoverage === 0) coverageBad = true;
+		if (o.coverageOut) writeFileSync(resolve(ROOT, o.coverageOut), JSON.stringify({ masterSeed: o.masterSeed, runs: withCoverage, coverage: Object.fromEntries(coverage) }) + "\n");
+		process.exit(interrupted || failures.length > 0 || coverageBad ? 1 : 0);
+	};
+	for (const sig of ["SIGTERM", "SIGINT"]) process.once(sig, () => finish(sig));
+	const write = (file, cfg, r, minimizedPlan, label) =>
+		writeFileSync(file, JSON.stringify({ seed: cfg.seed, config: cfg, violations: r.violations, minimizedPlan, plan: r.plan, gitSha: sha, masterSeed: o.masterSeed, label }, null, "\t") + "\n");
 	while (Date.now() < deadline && runs < o.maxRuns) {
 		const drawn = drawConfig(master, F, C, A);
 		const { cfg } = drawn;
@@ -171,12 +200,16 @@ async function main() {
 		if (o.smallPrune && !cfg.smallPrune) cfg.smallPrune = true;
 		const label = o.smallPrune && !drawn.label.endsWith(" small-cap") ? `${drawn.label} small-cap` : drawn.label;
 		runs++;
+		current = `seed ${cfg.seed}, ${label}`;
+		const runStart = Date.now();
 		let r;
 		try {
 			r = await runSim(cfg);
 		} catch (e) {
 			r = { seed: cfg.seed, plan: [], violations: [{ inv: "crash", detail: String(e?.stack ?? e) }], stats: {} };
 		}
+		const runSecs = (Date.now() - runStart) / 1000;
+		if (runSecs > SLOW_RUN_MINUTES * 60) console.log(`SLOW #${runs} seed ${cfg.seed} (${label}): ${runSecs.toFixed(0)}s wall clock`);
 		const cov = r.stats?.coverage;
 		if (cov && typeof cov === "object") {
 			withCoverage++;
@@ -184,38 +217,28 @@ async function main() {
 		}
 		if (r.violations.length === 0) continue;
 		console.log(`FAIL #${runs} seed ${cfg.seed} (${label}): ${r.violations.slice(0, 3).map((v) => `${v.inv}: ${v.detail.split("\n")[0]}`).join(" | ")}`);
+		mkdirSync(out, { recursive: true });
+		const file = join(out, `${cfg.seed}-${runs}.json`);
+		write(file, cfg, r, r.plan, label);
+		failures.push(file);
 		let minimizedPlan = r.plan;
 		if (r.plan.length > 0) {
 			const needle = r.violations[0].detail;
+			const stopAt = Math.min(Date.now(), deadline) + MINIMIZE_MINUTES * 60_000;
 			try {
-				minimizedPlan = (await minimizePlan(cfg, r.plan, (x) => x.violations.some((v) => v.detail === needle), 150)).plan;
+				minimizedPlan = (await minimizePlan(cfg, r.plan, (x) => x.violations.some((v) => v.detail === needle), 150, () => Date.now() > stopAt)).plan;
 			} catch (e) {
 				console.log(`  minimize failed: ${e}`);
 			}
+			write(file, cfg, r, minimizedPlan, label);
 		}
-		mkdirSync(out, { recursive: true });
-		const file = join(out, `${cfg.seed}-${runs}.json`);
-		writeFileSync(file, JSON.stringify({ seed: cfg.seed, config: cfg, violations: r.violations, minimizedPlan, plan: r.plan, gitSha: sha, masterSeed: o.masterSeed, label }, null, "\t") + "\n");
 		console.log(`  minimized ${r.plan.length} -> ${minimizedPlan.length} steps: ${file}`);
-		failures.push(file);
+		console.log(`sim-failure begin ${file}`);
+		console.log(JSON.stringify({ seed: cfg.seed, config: cfg, violations: r.violations, minimizedPlan, gitSha: sha, masterSeed: o.masterSeed, label }));
+		console.log(`sim-failure end ${file}`);
 	}
-
-	const secs = ((Date.now() - t0) / 1000).toFixed(0);
-	console.log(`\nsim-soak: ${runs} runs in ${secs}s, ${failures.length} failed (master seed ${o.masterSeed})`);
-	for (const f of failures) console.log(`  ${f}`);
-	let coverageBad = false;
-	if (withCoverage === 0) console.log("coverage: no report carried stats.coverage");
-	else {
-		const keys = [...coverage.keys()].sort();
-		console.log(`coverage (summed over ${withCoverage}/${runs} runs):`);
-		for (const k of keys) console.log(`  ${k}: ${coverage.get(k)}`);
-		const zero = keys.filter((k) => coverage.get(k) === 0);
-		if (zero.length > 0) console.log(`coverage keys never hit: ${zero.join(", ")}`);
-		if (missing(coverage).length > 0) coverageBad = o.requireCoverage;
-	}
-	if (o.requireCoverage && withCoverage === 0) coverageBad = true;
-	if (o.coverageOut) writeFileSync(resolve(ROOT, o.coverageOut), JSON.stringify({ masterSeed: o.masterSeed, runs: withCoverage, coverage: Object.fromEntries(coverage) }) + "\n");
-	process.exit(failures.length > 0 || coverageBad ? 1 : 0);
+	current = null;
+	finish(null);
 }
 
 await main();

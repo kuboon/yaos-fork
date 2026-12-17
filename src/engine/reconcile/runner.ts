@@ -35,7 +35,7 @@ import { ancestorsOf } from "../../core/plan/pathRules";
 import { EMPTY_CONTENT_HASH, renamedAway } from "../../core/plan/planner";
 import { KeyMissingError } from "../keyring/writeGate";
 import type { SyncedRecord } from "../store/schema";
-import { conflictCopy, fetchBlob, pushBlob } from "./blobJobs";
+import { conflictCopy, fetchBlob, prepareBlob, pushBlob } from "./blobJobs";
 import { diskMaterializeCanvas } from "./canvasJob";
 import { diskMaterialize, diskRename, diskTrash, rebind, syncedDrop, syncedPut, type Env, type JobOutcome } from "./diskJobs";
 import { keepHeld } from "./heldJob";
@@ -59,6 +59,7 @@ export interface RunReport {
 
 export function docsOf(op: PlannerOp): DocId[] {
 	switch (op.op) {
+		case "prepareBlob": return [op.docId, op.newDocId];
 		case "rebind": return [op.fromDocId, op.toDocId];
 		case "syncedPut": return [op.entry.docId];
 		case "needHash": return [];
@@ -79,6 +80,7 @@ export function toNsOp(op: PlannerOp): NsOp | null {
 
 async function runOne(env: Env, op: PlannerOp): Promise<JobOutcome> {
 	switch (op.op) {
+		case "prepareBlob": return prepareBlob(env, op);
 		case "rebind": return rebind(env, op);
 		case "diskRename": return diskRename(env, op);
 		case "diskMaterialize":
@@ -186,6 +188,16 @@ export async function runPlan(env: Env, ops: readonly PlannerOp[]): Promise<RunR
 		const op = ops[i]!;
 		if (!blocked(op)) note(op, await runOne(env, op));
 	}
+	const prepared = new Map<DocId, DocId>();
+	for (; i < ops.length && ops[i]!.op === "prepareBlob"; i++) {
+		if (stopping()) return report();
+		const op = ops[i]! as Extract<PlannerOp, { op: "prepareBlob" }>;
+		if (blocked(op)) continue;
+		const outcome = await prepareBlob(env, op);
+		note(op, outcome);
+		if (outcome === "ok") prepared.set(op.newDocId, op.docId);
+		else if (outcome === "deferred") for (const docId of docsOf(op)) skip.add(docId);
+	}
 
 	const ns: NsOp[] = [];
 	const born: SyncedRecord[] = [];
@@ -193,7 +205,7 @@ export async function runPlan(env: Env, ops: readonly PlannerOp[]): Promise<RunR
 		const op = ops[i]!;
 		if (blocked(op)) continue;
 		const nsOp = toNsOp(op)!;
-		if ((nsOp.t === "create" && nsOp.kind === "blob") || nsOp.t === "setBlob") {
+		if ((nsOp.t === "create" && nsOp.kind === "blob" && !prepared.has(nsOp.docId)) || nsOp.t === "setBlob") {
 			env.deferred.set(nsOp.docId, nsOp);
 			continue;
 		}
@@ -203,6 +215,15 @@ export async function runPlan(env: Env, ops: readonly PlannerOp[]): Promise<RunR
 			if (b) born.push(b);
 		}
 		ns.push(nsOp);
+	}
+	// Keep each replacement pair in its own small submission. A large batch's
+	// MAX_NS_OPS_PER_FRAME chunk boundary must never split retirement from create.
+	const atomic: NsOp[][] = [], grouped = new Set<NsOp>();
+	for (const [replacement, old] of prepared) {
+		const create = ns.find(o => o.t === "create" && o.docId === replacement);
+		const retire = ns.find(o => (o.t === "delete" || o.t === "rename") && o.docId === old);
+		if (!create || !retire) throw new Error("incomplete document replacement");
+		atomic.push([retire, create]);grouped.add(retire);grouped.add(create);
 	}
 	// The gate first: a born-empty record committed for a create submitNs then refuses (key-missing) is S for a doc no
 	// ns op names. The pass after reads it as a pruned doc's record at the file's path, which hides the file from
@@ -226,7 +247,9 @@ export async function runPlan(env: Env, ops: readonly PlannerOp[]): Promise<RunR
 	// Released after the last of those merges (or by NS_CORK_MAX_MS if the run throws).
 	let uncork = lastLive >= 0 ? ctx.log.corkNs() : null;
 	if (ns.length > 0) {
-		await ctx.log.submitNs(ns, { liveCreates: ctx.liveCreates });
+		for (const batch of [...atomic, ns.filter(o => !grouped.has(o))]) {
+			if (batch.length > 0) await ctx.log.submitNs(batch, { liveCreates: ctx.liveCreates });
+		}
 		nsSubmitted += ns.length;
 		ok += ns.length;
 	}

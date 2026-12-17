@@ -24,6 +24,11 @@
 		"guard:server-crdt-engine": "node scripts/guard-server-crdt-imports.mjs",
 		"clean:src-js-artifacts": "find src -name '*.js' -o -name '*.js.map' | xargs rm -f 2>/dev/null; echo 'cleaned'",
 		"test:client": "node scripts/client-test.mjs",
+		"test:obsidian-oracle": "node --test e2e/obsidian/soak-admission.test.mjs e2e/obsidian/switch-observation.test.mjs e2e/obsidian/checkpoint.test.mjs e2e/obsidian/initial-download-oracle.test.mjs e2e/obsidian/external-merge-model.test.mjs e2e/obsidian/oracle.test.mjs e2e/obsidian/excalidraw-oracle.test.mjs e2e/obsidian/first-save-trace.test.mjs e2e/obsidian/save-read-trace.test.mjs && npm run test:obsidian-recording",
+		"test:obsidian-worker-recovery": "node e2e/obsidian/exp-fileops.mjs --profile disrupt --seed 91 --vault-seed 1 --replay e2e/obsidian/replays/worker-recovery.json",
+		"test:obsidian-worker-uncommitted": "node e2e/obsidian/exp-fileops.mjs --profile disrupt --seed 91 --vault-seed 1 --replay e2e/obsidian/replays/worker-uncommitted.json",
+		"test:obsidian-relaunch": "node e2e/obsidian/exp-fileops.mjs --profile disrupt --seed 90 --vault-seed 1 --replay e2e/obsidian/replays/rapid-quit.json",
+		"test:obsidian-relaunch-fast": "node e2e/obsidian/exp-fileops.mjs --profile disrupt --seed 90 --vault-seed 1 --replay e2e/obsidian/replays/rapid-quit-fast.json",
 		"test:sim": "node scripts/sim-test.mjs",
 		"test:sim-suite1": "node scripts/sim-suite1.mjs",
 		"sim:soak": "node --import jiti/register scripts/sim-soak.mjs",
@@ -31,7 +36,9 @@
 		"typecheck:client": "tsc -noEmit -p tsconfig.json && tsc -noEmit -p tsconfig.client-tests.json && tsc -noEmit -p e2e/client/tsconfig.json",
 		"check:deps": "node scripts/check-deps.mjs",
 		"bench:e2ee": "node --import jiti/register scripts/bench-e2ee.mjs",
-		"check:client": "npm run typecheck:client && npm run lint && npm run check:deps && npm run guard:no-real-time && npm run test:client"
+		"check:client": "npm run typecheck:client && npm run lint && npm run check:deps && npm run guard:no-real-time && npm run test:client",
+		"test:obsidian-regressions": "node e2e/obsidian/fast-regressions.mjs",
+		"test:obsidian-recording": "node --test e2e/obsidian/journal.test.mjs e2e/obsidian/cdp-record.test.mjs e2e/obsidian/net-schedule.test.mjs e2e/obsidian/netproxy.test.mjs e2e/obsidian/recording-session.test.mjs e2e/obsidian/check-recording.test.mjs e2e/obsidian/replay-inputs.test.mjs e2e/obsidian/finite-runner.test.mjs e2e/obsidian/bench-runtime.test.mjs e2e/obsidian/bench-setup.test.mjs e2e/obsidian/ui-targeting.test.mjs e2e/obsidian/switch-recording.test.mjs e2e/obsidian/explorer-visibility.test.mjs e2e/obsidian/native-delete-ownership.test.mjs e2e/obsidian/rapid-quit-window.test.mjs e2e/obsidian/worker-fault-pipeline.test.mjs e2e/obsidian/finite-wallet-ownership.test.mjs e2e/obsidian/first-save-burst.test.mjs e2e/obsidian/watcher-native-burst.test.mjs e2e/obsidian/plugin-native-prefix.test.mjs e2e/obsidian/save-read-native-window.test.mjs e2e/obsidian/editing-ownership.test.mjs"
 	},
 	"license": "0-BSD",
 	"engines": {
@@ -41,6 +48,7 @@
 		"@cloudflare/workers-types": "4.20260305.0",
 		"@codemirror/state": "^6.0.0",
 		"@codemirror/view": "^6.0.0",
+		"@types/js-yaml": "4.0.9",
 		"@types/node": "^24.13.3",
 		"@types/ws": "^8.18.1",
 		"esbuild": "0.25.5",
@@ -49,6 +57,7 @@
 		"fake-indexeddb": "^6.2.5",
 		"globals": "14.0.0",
 		"jiti": "2.6.1",
+		"lz-string": "1.5.0",
 		"tslib": "^2.4.0",
 		"typescript": "^5.8.3",
 		"typescript-eslint": "8.35.1",
@@ -56,6 +65,7 @@
 	},
 	"dependencies": {
 		"fflate": "^0.8.2",
+		"js-yaml": "4.3.1",
 		"lib0": "0.2.117",
 		"obsidian": "1.13.1",
 		"qrcode": "^1.5.4",

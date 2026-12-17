@@ -24,9 +24,9 @@ import type { ClockPort, TimerHandle } from "../ports/clock";
 import type { Unsubscribe } from "../ports/common";
 import type { EditorBinding, EditorViewRef, ViewEvent, WorkspacePort } from "../ports/workspace";
 import type { VaultPort } from "../ports/vault";
-import type { BindInfo, BodyChanges, BodyEvent, EngineResultValue, MainToEngine } from "../protocol/messages";
+import type { BindInfo, BodyChanges, BodyEvent, EngineResultValue, EngineToMain, MainToEngine } from "../protocol/messages";
 import { encodeUtf16, TEXT_CHUNK_UNITS } from "../protocol/utf16";
-import { DocMirror, ViewClient } from "./bodyClient";
+import { DocMirror, MAX_RECOVERY_BYTES, ViewClient } from "./bodyClient";
 
 export interface BindingLink {
 	/** Post to the engine (the host handles [T] ownership). */
@@ -49,6 +49,7 @@ export interface BindingDeps {
 	readonly clock: ClockPort;
 	readonly link: BindingLink;
 	readonly notice: (level: "info" | "warn" | "error", code: string, message: string) => void;
+	readonly fatal: (message: string) => void;
 }
 
 type SlotState = "idle" | "opening" | "attaching" | "bound" | "waiting";
@@ -56,6 +57,7 @@ type SlotState = "idle" | "opening" | "attaching" | "bound" | "waiting";
 interface BoundDoc {
 	readonly docId: DocId;
 	mirror: DocMirror | null;
+	accountedRecovery: number;
 	readonly slots: Set<ViewSlot>;
 }
 
@@ -73,6 +75,7 @@ interface ViewSlot {
 	attachDoc: Text | null;
 	attachId: number;
 	attachPosted: boolean;
+	readyPosted: boolean;
 	timer: TimerHandle | null;
 	/** Monotonic time of this view's latest local edit; -1: none. */
 	lastLocalMono: number;
@@ -123,8 +126,11 @@ const ofText = (t: Text): TextSource => ({ length: t.length, slice: (a, b) => t.
 const ofString = (s: string): TextSource => ({ length: s.length, slice: (a, b) => s.slice(a, b) });
 
 export class BindingManager {
+	private readonly settleWaiters = new Set<() => void>();
+	private readonly opaqueSettlements = new Set<Promise<void>>();
 	private readonly slots = new Map<number, ViewSlot>();
 	private readonly docs = new Map<DocId, BoundDoc>();
+	private recoveryBytes = 0;
 	/** Merge base for the next binds of a doc after a resync (until every view of it is bound). */
 	private readonly bases = new Map<DocId, Text>();
 	private running = false;
@@ -154,6 +160,10 @@ export class BindingManager {
 	stop(): void {
 		this.flushAll();
 		for (const slot of [...this.slots.values()]) {
+			const mirror = slot.doc?.mirror;
+			const path = slot.view.path;
+			// An attaching sibling has not applied this shared mirror yet: retain its previous ancestry instead.
+			if (slot.state === "bound" && slot.doc && mirror && path !== null) slot.view.retainReplicaAncestry({ docId: slot.doc.docId, path, text: mirror.text, recovery: mirror.recoveryUpdates() });
 			this.unbindSlot(slot);
 			void this.settleHeld(slot);
 		}
@@ -162,6 +172,7 @@ export class BindingManager {
 		this.offWorkspace?.();
 		this.offWorkspace = null;
 		this.running = false;
+		this.wakeSettlers();
 	}
 
 	/** Push every buffer now (hidden/pagehide/freeze, unload). */
@@ -169,7 +180,30 @@ export class BindingManager {
 		for (const slot of this.slots.values()) this.flushSlot(slot);
 	}
 
+	/** A quit must not checkpoint while an upload/attach or its buffered local edits are still on main. */
+	async settle(): Promise<void> {
+		while (this.running) {
+			this.flushAll();
+			const pending = this.opaqueSettlements.size > 0 || [...this.slots.values()].some((s) => s.state === "opening" || s.state === "attaching" || (s.state === "bound" && (s.reloadText !== null || s.client?.pending)));
+			if (!pending) return;
+			await new Promise<void>((resolve) => this.settleWaiters.add(resolve));
+		}
+		throw new Error("editor bindings stopped before the quit checkpoint");
+	}
+
+	private wakeSettlers(): void {
+		for (const resolve of this.settleWaiters) resolve();
+		this.settleWaiters.clear();
+	}
+
 	// --- queries --------------------------------------------------------------
+	/** Confirmed editor ancestry survives a failed worker while its actual loaded view remains alive. */
+	hasQuitRecovery(views: readonly EditorViewRef[]): boolean {
+		return views.some((view) => {
+			const cached = view.replicaAncestry();
+			return cached !== null && view.path !== null && this.samePath(cached.path, view.path);
+		});
+	}
 
 	isBoundPath(path: string): boolean {
 		for (const slot of this.slots.values()) {
@@ -214,9 +248,23 @@ export class BindingManager {
 		if (!doc) return;
 		try {
 			this.applyBody(doc, event);
+			if (this.docs.get(docId) === doc) {
+				const bytes = doc.mirror?.recoveryBytes ?? 0;
+				this.recoveryBytes += bytes - doc.accountedRecovery;
+				doc.accountedRecovery = bytes;
+				if (this.recoveryBytes > MAX_RECOVERY_BYTES) this.deps.fatal("too many edits are waiting to be saved. Your edits remain in the editor.");
+				for (const s of doc.slots) {
+					if (s.state === "bound" && s.view.path !== null && !s.readyPosted && s.client && !s.client.pending && s.reloadText === null) {
+						s.readyPosted = true;
+						this.deps.link.post({ t: "bodyReady", docId, viewId: s.viewId });
+					}
+				}
+			}
 		} catch {
 			// A change set that does not fit (RangeError from ChangeSet.fromJSON / map / apply): out of sync.
 			this.resync(doc, doc.mirror?.durable ?? null);
+		} finally {
+			this.wakeSettlers();
 		}
 	}
 
@@ -227,6 +275,7 @@ export class BindingManager {
 				if (!m) return;
 				const f = ChangeSet.fromJSON(event.changes);
 				if (!m.apply(event.from, event.to, f, event.length)) return this.resync(doc, m.durable);
+				m.rememberRecovery(event.to, event.recovery);
 				this.stats.entries++;
 				for (const s of [...doc.slots]) {
 					if (s.state !== "bound" || !s.client) continue;
@@ -270,8 +319,10 @@ export class BindingManager {
 		if (!m || m.version !== event.version || m.text.length !== event.length) {
 			// The mirror missed entries (no view was attached): this view's result is the replica now.
 			doc.mirror = new DocMirror(event.version, target);
+			doc.mirror.rememberRecovery(event.version, event.recovery);
 			for (const o of [...doc.slots]) if (o !== s && o.state === "bound") this.rebind(o, null);
 		}
+		s.view.retainReplicaAncestry(null); // the new mirror now has either durable state or its own recovery bytes
 		s.attachDoc = null;
 		s.state = "bound";
 		this.stats.bounds++;
@@ -356,9 +407,43 @@ export class BindingManager {
 		if (slot.held === h) this.releaseHeld(slot, false);
 	}
 
-	onDocRetarget(docId: DocId, change: { readonly t: "renamed"; readonly path: VaultPath; readonly stray?: true } | { readonly t: "merged"; readonly into: DocId } | { readonly t: "frozen"; readonly reason: string } | { readonly t: "resync" }): void {
+	onDocRetarget(docId: DocId, change: Extract<EngineToMain, { t: "docRetarget" }>["change"]): void {
 		const doc = this.docs.get(docId);
 		if (!doc) return;
+		if (change.t === "opaque") {
+			for (const slot of [...doc.slots]) {
+				const path = slot.view.path;
+				if (path === null) {
+					this.unbindSlot(slot);slot.reloadText = null;slot.view.holdSaves(false);
+					continue;
+				}
+				const incoming = slot.reloadText;
+				const saveEditor = incoming === null && slot.view.isDirty();
+				const keep: StrayHold = { docId, path, carry: null, kept: null, chain: Promise.resolve() };
+				// The worker has the confirmed editor branch. Preserve any newer,
+				// still-unconfirmed local typing before displaying an outside file.
+				if (incoming !== null && slot.client?.pending && slot.view.isDirty()) {
+					const text = slot.view.editorDoc();
+					if (text) this.keepHeld(keep, text);
+				}
+				this.unbindSlot(slot, true);
+				const sequence = slot.seq;
+				slot.reloadText = null;
+				slot.state = "waiting";
+				const finished = keep.chain.then(() => {
+					if (this.running) this.deps.link.post({ t: "closeDoc", docId, viewId: slot.viewId });
+					else { slot.view.holdSaves(false);return; }
+					if (slot.seq !== sequence || this.slots.get(slot.viewId) !== slot) return;
+					if (incoming !== null && slot.view.path !== null && this.samePath(slot.view.path, path)) slot.view.loadFileText(incoming);
+					slot.view.holdSaves(false);
+					if (saveEditor) void slot.view.save().catch(() => undefined);
+				}).catch(() => this.deps.fatal("Could not finish the document format change"));
+				this.opaqueSettlements.add(finished);
+				const clear = () => { this.opaqueSettlements.delete(finished);this.wakeSettlers(); };
+				void finished.then(clear, clear);
+			}
+			return;
+		}
 		// resync: the worker dropped events (main fell behind its window); the mirror is behind but consistent.
 		if (change.t === "resync") return this.resync(doc, doc.mirror?.text ?? null);
 		// Stray (the views show another doc's file): saves held (holdStray) until the view binds that file's doc, and
@@ -422,9 +507,10 @@ export class BindingManager {
 
 	/** Raw vault events (the host forwards every event here before batching). */
 	onVaultEvent(event: { readonly t: string; readonly to?: string }): void {
-		// A rename keeps the file's views (Obsidian moves view.file in place, no file-changed). A slot
-		// waiting on the old path would wait forever: the engine's `bindable` is keyed by the path openDoc
-		// asked for, and the new path may have been live all along. Ask again at the new path.
+		// A rename keeps the file's views (Obsidian moves view.file in place); the workspace reports file-changed
+		// with the new path, maybe before the engine took the rename (openDoc: not bindable yet, waiting). The
+		// engine's `bindable` is keyed by the path openDoc asked for, and the new path may have been live all
+		// along: ask again at the new path.
 		if (event.t === "rename" && typeof event.to === "string") this.retryUnbound(event.to);
 	}
 
@@ -447,7 +533,7 @@ export class BindingManager {
 	private newSlot(view: EditorViewRef): ViewSlot {
 		return {
 			viewId: view.viewId, view, seq: 0, state: "idle", doc: null, binding: null, client: null, unintercept: null,
-			attachDoc: null, attachId: 0, attachPosted: false, timer: null, lastLocalMono: -1, reload: 0, reloadText: null, reloadChain: Promise.resolve(),
+			attachDoc: null, attachId: 0, attachPosted: false, readyPosted: false, timer: null, lastLocalMono: -1, reload: 0, reloadText: null, reloadChain: Promise.resolve(),
 			held: null,
 		};
 	}
@@ -484,11 +570,17 @@ export class BindingManager {
 				if (!slot) {
 					slot = this.newSlot(e.view);
 					this.slots.set(slot.viewId, slot);
-				} else {
-					this.releaseHeld(slot, false); // its save of the old file (skipped) is in a conflict copy
+				} else if (e.previousPath !== null && e.view.path !== null && !this.samePath(e.previousPath, e.view.path)) {
+					// A rename moved the view's file in place: the editor holds the same text, so a stray hold stays
+					// (unbinding ended the view's, holdStray puts it back) and a pending reload still applies.
 					this.unbindSlot(slot);
+					this.holdStray(slot);
+				} else {
+					// Another file (or none yet, or a mode switch): its skipped saves of the old file are in conflict copies.
+					this.releaseHeld(slot, false);
+					this.unbindSlot(slot);
+					slot.reloadText = null;
 				}
-				slot.reloadText = null; // another file now: its pending reload is moot
 				void this.open(slot);
 				return;
 			}
@@ -503,7 +595,11 @@ export class BindingManager {
 		}
 	}
 
-	private async open(slot: ViewSlot): Promise<void> {
+	private open(slot: ViewSlot): Promise<void> {
+		return this.openNow(slot).finally(() => this.wakeSettlers());
+	}
+
+	private async openNow(slot: ViewSlot): Promise<void> {
 		const view = slot.view;
 		const path = view.path;
 		const seq = ++slot.seq;
@@ -543,17 +639,19 @@ export class BindingManager {
 			this.deps.notice("warn", "doc-frozen", "This note is frozen by sync; edits are kept locally until it is released.");
 			return;
 		}
-		await this.attach(slot, info, seq);
+		await this.attach(slot, info, seq, path);
 	}
 
 	/**
 	 * Install the binding (local edits buffer from here on), upload the editor text (plus the merge base after a
-	 * resync / restart, plus the text Obsidian last saved when the editor has unsaved edits), then bodyAttach.
+	 * resync / restart, plus the text Obsidian last saved when the editor has unsaved edits), then bodyAttach. Only
+	 * while the editor holds `path` (the file openDoc bound): view.bind refuses otherwise, and an upload stops once
+	 * the view reports another file (or none), so the doc never takes another file's text.
 	 */
-	private async attach(slot: ViewSlot, info: BindInfo, seq: number): Promise<void> {
+	private async attach(slot: ViewSlot, info: BindInfo, seq: number, path: VaultPath): Promise<void> {
 		const view = slot.view;
 		let doc = this.docs.get(info.docId);
-		if (!doc) this.docs.set(info.docId, (doc = { docId: info.docId, mirror: null, slots: new Set() }));
+		if (!doc) this.docs.set(info.docId, (doc = { docId: info.docId, mirror: null, accountedRecovery: 0, slots: new Set() }));
 		const client = new ViewClient({
 			push: (pushSeq, base, after, changes) => {
 				this.stats.pushes++;
@@ -563,32 +661,35 @@ export class BindingManager {
 		}, () => this.nextPush++);
 		let binding: EditorBinding;
 		try {
-			binding = view.bind({ onLocal: (c) => this.onLocal(slot, c), onReset: () => this.onReset(slot), onSaveRead: () => this.onSaveRead(slot) });
+			binding = view.bind({ onLocal: (c) => this.onLocal(slot, c), onReset: () => this.onReset(slot), onSaveRead: () => this.onSaveRead(slot) }, path);
 		} catch {
 			this.deps.link.post({ t: "closeDoc", docId: info.docId, viewId: slot.viewId });
-			if (doc.slots.size === 0) this.docs.delete(info.docId);
+			if (doc.slots.size === 0) this.dropDoc(doc);
 			this.idle(slot, "idle");
 			return;
 		}
 		this.holdStray(slot); // a bind ends a hold: held until `bound`
-		Object.assign(slot, { binding, client, doc, state: "attaching", attachPosted: false });
+		Object.assign(slot, { binding, client, doc, state: "attaching", attachPosted: false, readyPosted: false });
 		doc.slots.add(slot);
-		this.intercept(slot);
 		const editor = binding.doc();
 		slot.attachDoc = editor;
-		const base = this.bases.get(info.docId) ?? slot.held?.carry ?? null;
+		const previous = view.replicaAncestry();
+		const restartBase = previous?.docId === info.docId && this.samePath(previous.path, path) ? previous.text : null;
+		const base = this.bases.get(info.docId) ?? slot.held?.carry ?? restartBase;
 		// Every bind of a dirty view says what is on disk: after an engine restart the engine has no disk text for
 		// the doc, and taking this editor's unsaved text for it would turn a sibling view's (older) disk text into
 		// an edit that reverts this one (sim seed 62).
 		const saved = view.isDirty() ? view.lastSavedText() : null;
-		const alive = () => slot.seq === seq && slot.client === client;
+		const alive = () => slot.seq === seq && slot.client === client && view.path !== null && this.samePath(view.path, path);
 		const editorId = await this.upload(ofText(editor), alive);
 		const baseId = base && editorId !== null ? await this.upload(ofText(base), alive) : null;
 		const savedId = saved !== null && editorId !== null ? await this.upload(ofString(saved), alive) : null;
 		if (!alive() || editorId === null || (base !== null && baseId === null) || (saved !== null && savedId === null)) return;
 		slot.attachId = editorId;
 		slot.attachPosted = true;
-		this.deps.link.post({ t: "bodyAttach", docId: info.docId, viewId: slot.viewId, editor: editorId, base: baseId, saved: savedId });
+		// Transfer copies: the original journal survives another worker failure during attachment.
+		const recovery = restartBase !== null ? previous!.recovery.map((bytes) => bytes.slice()) : [];
+		this.deps.link.post({ t: "bodyAttach", docId: info.docId, viewId: slot.viewId, editor: editorId, base: baseId, saved: savedId, recovery });
 		if (slot.reloadText !== null) this.sendReload(slot, slot.reloadText);
 	}
 
@@ -634,21 +735,25 @@ export class BindingManager {
 	}
 
 	/**
-	 * Obsidian is about to write this editor (save): push what is buffered, then tell the engine which replica
-	 * text that is (its version, or its newest push), so a later read of that file text counts as absorbed.
+	 * Obsidian is about to write this editor (save): push what is buffered, then tell the engine which text that is
+	 * (the mirror's version plus the unconfirmed local changes on it), so a later read of that file text counts as absorbed.
 	 */
 	private onSaveRead(slot: ViewSlot): void {
 		const m = slot.doc?.mirror;
 		if (slot.state !== "bound" || !slot.client || !slot.doc || !m) return;
 		this.flushSlot(slot);
 		this.stats.saveMarks++;
-		this.deps.link.post({ t: "bodySaveMark", docId: slot.doc.docId, viewId: slot.viewId, version: m.version, seq: slot.client.lastSeq });
+		const pending = slot.client.unconfirmed();
+		this.deps.link.post({ t: "bodySaveMark", docId: slot.doc.docId, viewId: slot.viewId, version: m.version, pending: pending ? (pending.toJSON() as BodyChanges) : null });
 	}
 
-	/** EditorView.setState replaced the editor state: the binding is void; bind again (merge base: the mirror). */
+	/**
+	 * EditorView.setState replaced the editor state outside Obsidian's file load: the binding is void and the editor's
+	 * text is no longer known to be the file's (an empty state, another file's). Binding it again would take that text
+	 * as an edit of the doc (emptying it). Unbound until Obsidian loads a file into the view (file-changed).
+	 */
 	private onReset(slot: ViewSlot): void {
-		if (!slot.doc) return;
-		this.rebind(slot, slot.doc.mirror?.text ?? null);
+		if (slot.doc) this.unbindSlot(slot);
 	}
 
 	/**
@@ -658,7 +763,8 @@ export class BindingManager {
 	 * cannot overwrite the incoming text meanwhile.
 	 */
 	private intercept(slot: ViewSlot): void {
-		slot.unintercept ??= slot.view.interceptExternalReload((incoming, from) => this.onExternalReload(slot, incoming, from));
+		slot.unintercept?.();
+		slot.unintercept = slot.view.interceptExternalReload((incoming, from) => this.onExternalReload(slot, incoming, from));
 	}
 
 	/** Not bound and not about to be: Obsidian applies whatever it loads into the view. */
@@ -707,7 +813,7 @@ export class BindingManager {
 
 	// --- internals: unbind / resync -------------------------------------------
 
-	private unbindSlot(slot: ViewSlot): void {
+	private unbindSlot(slot: ViewSlot, deferClose = false): void {
 		const doc = slot.doc;
 		if (doc) this.flushSlot(slot); // pushed before closeDoc: the engine applies it first
 		if (slot.timer !== null) this.deps.clock.clearTimer(slot.timer);
@@ -715,11 +821,17 @@ export class BindingManager {
 		slot.seq++;
 		slot.binding?.detach();
 		slot.unintercept?.();
-		Object.assign(slot, { binding: null, client: null, unintercept: null, doc: null, attachDoc: null, attachPosted: false, state: "idle" });
+		Object.assign(slot, { binding: null, client: null, unintercept: null, doc: null, attachDoc: null, attachPosted: false, readyPosted: false, state: "idle" });
+		this.wakeSettlers();
 		if (!doc) return;
 		doc.slots.delete(slot);
-		if (this.running) this.deps.link.post({ t: "closeDoc", docId: doc.docId, viewId: slot.viewId });
-		if (doc.slots.size === 0) this.docs.delete(doc.docId);
+		if (this.running && !deferClose) this.deps.link.post({ t: "closeDoc", docId: doc.docId, viewId: slot.viewId });
+		if (doc.slots.size === 0) this.dropDoc(doc);
+	}
+
+	private dropDoc(doc: BoundDoc): void {
+		this.recoveryBytes -= doc.accountedRecovery;
+		this.docs.delete(doc.docId);
 	}
 
 	/** Re-open one view (its binding is void or out of sync); `base` = merge base for its bind. */

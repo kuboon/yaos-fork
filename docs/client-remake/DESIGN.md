@@ -212,7 +212,7 @@ catch-up reads (`src/engine/sync/catchUp.ts`) are the only place a remote checkp
    entries, duplicate docIds and trailing bytes.
 2. **V2, structural invariants.** All of these must hold:
    - every docId is valid;
-   - live and deleted entries satisfy `kind = kindOfPath(path)`, and every path is valid (§c.2);
+   - live and deleted entries satisfy `kindAllowedAtPath(kind, path)`, and every path is valid (§c.2);
    - state-specific fields are consistent;
    - every `aliasOf` exists and is not itself merged;
    - all seqs ≤ coversSeq, and `createdSeq ≤ lastTouchSeq`;
@@ -362,8 +362,30 @@ filesystems, so a vault stays portable.
 - Alternative: per-device case sensitivity. Rejected: the fold must be identical everywhere.
 - Alternative: `String.prototype.toLowerCase`. Rejected: its results vary with the engine's Unicode version.
 
-`kindOfPath(p)`: `.md` → markdown, `.canvas` → canvas, anything else → blob, matching the extension
+`kindOfPath(p)`: `.excalidraw.md` → blob, other `.md` → markdown, `.canvas` → canvas, anything else → blob, matching the extension
 ASCII-case-insensitively. Changing a file's extension in a way that changes its kind is planned as delete + create.
+The Excalidraw compound extension is preserved when suffixing names (including conflict copies).
+Its Markdown container holds an encoded scene, so saves sync as exact whole-file versions through blob CAS / keep-both,
+never as character CRDT updates. Concurrent saves keep both complete native files.
+Ordinary `.md` names with an `excalidraw-plugin` YAML frontmatter key are also
+classified as blob from their bytes in the worker, including when making and
+verifying snapshots. Namespace rules v2 permit blob entries at Markdown paths;
+other kind/path mismatches remain invalid. Frontmatter parsing runs off main.
+Changing an existing file's content classification replaces its namespace identity
+before publishing the new format. Pending local body frames drain first. A change
+in the old text body's `remoteSeq` (other devices only), or the old blob's revision,
+retains the old document under a conflict name; otherwise the old identity is
+deleted. The new file is created with its new kind. A content-job read that finds
+an opaque drawing after its plan was made refuses the text merge and re-scans.
+For an opaque replacement, `prepareBlob` uploads and confirms the bytes before
+the old identity's retirement and the replacement create submit in one namespace
+batch. Both identities remain blocked while preparation or editor handoff waits.
+Peers carry the old Markdown file's exact fingerprint into the new blob's synced
+baseline (`rebind.opaqueReplacement`), retaining the file until a fingerprint-CAS
+overwrite can land. A concurrent old-format branch keeps its own file kind.
+Native `bodyReload` and bind uploads that discover opaque content detach from
+character collaboration (`docRetarget/opaque`, host protocol v7). Saved conversion
+input produces no conflict; unabsorbed editor text is kept before retiring it.
 
 ### c.3 Frame-level rules
 
@@ -444,7 +466,7 @@ entry.
 
 Checks, in order:
 1. The docId already exists, in any state → `ignored/duplicate-docid`.
-2. The path is invalid → `invalid-path`. `kind ≠ kindOfPath(path)` → `kind-mismatch`.
+2. The path is invalid → `invalid-path`. `!kindAllowedAtPath(kind, path)` → `kind-mismatch`.
 3. Call `place(path, mode=create)`.
 
 Results:
@@ -467,7 +489,7 @@ identical-loser collapse handles that (§c.13).
 
 1. Redirect if the entry is merged (target = `aliasOf`).
 2. The docId is unknown → `unknown-docid`.
-3. The path is invalid → `invalid-path`. `kind ≠ kindOfPath(path)` → `kind-mismatch`.
+3. The path is invalid → `invalid-path`. `!kindAllowedAtPath(kind, path)` → `kind-mismatch`.
 4. **Target is deleted.**
    - If `authorNsSeq < deletedSeq`, the author had not seen the delete, so the rename wins: **revive** with `place(path,
      revive)`. Set `state = live`, `deletedSeq = deleteBaseBodySeq = 0`, `lastTouchSeq = seq`. Outcome `revived`.
@@ -617,7 +639,9 @@ path (example E8).
     - body streams keep syncing;
     - the planner emits no ns ops and no ns-derived destructive disk ops (remote deletes, moves, loser renames).
   - Otherwise set `foldRulesVersion = version`; it governs every later `(seq, index)`.
-- v1 clients never emit `upgradeRules`. The rollout policy for v2 is out of scope.
+- v2 writers prepend `upgradeRules(2)` to each namespace submission before
+  chunking, so a v1 reader halts before applying any new operation. Checkpoints
+  record the matching fold rules version. v1 clients never emit `upgradeRules`.
 
 **Every upgrade halt** (`FoldHalt.upgrade`, `src/engine/sync/foldRuntime.ts`) has one of three causes, and is
 handled the same way:
@@ -930,11 +954,16 @@ cold ──load──▶ resident ──bind──▶ bound
 
 - **No CRDT on main.** A bound note has exactly one `Y.Doc`, and it lives in the worker. Each open editor is a client
   of that replica in the @codemirror/collab model (split views of one file are two clients). Main holds only
-  CodeMirror values:
+  CodeMirror values and an opaque recovery journal:
   - the editor's own `Text`;
   - a `DocMirror` per bound doc: the replica's text at the last version main applied (immutable `Text`, O(change ·
     log N) per entry) and the text of the last durable version;
   - per view, its unconfirmed `ChangeSet`s (host/bodyClient.ts).
+  - per doc, opaque CRDT update bytes for confirmed versions not yet acknowledged durable. Main never imports
+    a CRDT library or interprets these bytes. Text delta and recovery bytes arrive together in the same `entry`,
+    after Yjs's update event. A durable acknowledgement releases the corresponding prefix even when its text
+    has rolled out of the 512-version text history. Across all docs, a 16 MiB journal limit stops the carrier
+    after retaining the last applied event; editors and recovery bytes survive that stop.
   - check-deps forbids `yjs`, `y-protocols`, `lib0` and `y-codemirror.next` anywhere under `src/host`. That covers
     direct, type-only, test and transitive imports (through core/ports/protocol), and it guards whole-document
     reads on main (§k.2).
@@ -956,19 +985,42 @@ cold ──load──▶ resident ──bind──▶ bound
   - This is the only whole-editor read on main, and it never runs per keystroke or per workspace event. It happens
     at the first bind and at a re-bind after a resync.
     - At a resync re-bind, main also uploads the resync base: the mirror's last durable text.
+    - When an engine stops while its editors survive, main retains each view's last confirmed replica as an
+      immutable `Text` reference and its uncommitted recovery bytes under a weak view key. A replacement manager
+      uses them only for the same doc ID and loaded path. `bodyAttach.recovery` transfers copies, retaining the
+      originals across another failure during attachment. The worker replays the original CRDT updates and
+      commits them before the text merge; existing IDs make replay idempotent and preserve deletions. An attaching
+      sibling has not applied the shared mirror yet, so it keeps its earlier ancestry until its own `bound` arrives.
     - At every bind of a dirty view, it also uploads the text Obsidian last saved (`saved`). A new engine (the
       user's restart after the engine died, §g.4) has no disk text for the doc; taking the editor's unsaved text
       for it would turn a sibling view's older disk text into an edit that reverts the unsaved one (sim seed 62,
       sim/device.test.ts).
-  - `bodyAttach{docId, viewId, editor, base, saved}` names the uploads. The user keeps typing meanwhile. Edits made
+  - `bodyAttach{docId, viewId, editor, base, saved, recovery}` names the uploads and opaque recovery tail. The user keeps typing meanwhile. Edits made
     after the upload stay in the view client as `pre`.
 - **Bind-time merge, in the worker** (boundBody.attach). If the upload differs from the replica's text, the worker
-  runs `merge(base, disk = upload, crdt = replica)` with the one merge engine (§f.3).
-  - `base` is the upload itself when the replica has already absorbed it (its last disk text or a save candidate).
-    Otherwise it is the uploaded resync base, the doc's last disk text, or the persisted synced base, in that order.
+  separates live startup changes from the disk merge. With no uploaded ancestry, `saved` for a dirty startup
+  view identifies the snapshot before those live changes. With uploaded ancestry (resync, engine restart, or
+  retarget), the full editor is the disk side merged against that base. In particular, a carried base from another
+  doc never licenses applying its unsaved changes to the new file. Without either, the editor upload is the disk side.
+  - The disk snapshot is merged with the replica using the one merge engine (§f.3). Its base is the snapshot
+    itself when already absorbed (last disk text or a save candidate), otherwise the uploaded resync base,
+    the doc's last disk text, or the persisted synced base, in that order.
+  - After a successful disk merge, changes from that snapshot to the dirty editor are mapped over the result
+    with the same ChangeSet ordering as ViewClient. The pure ChangeSet/Text primitives are bundled in the worker;
+    host CodeMirror imports still use Obsidian's classes. A disk conflict preserves the full editor as its copy.
   - The result enters the replica as one MERGE transaction, which reaches the doc's other views as an entry.
   - The view gets `bound{viewId, attach, version, changes, length}`: the ChangeSet that turns its upload into the
-    replica's text at `version`. Main applies it behind `pre` (§d.3).
+    replica's text at `version`. Main applies it behind `pre` (§d.3). When this initial state is not known durable,
+    `bound.recovery` also carries an opaque snapshot, generated only at attachment, to cover a crash before the
+    attach merge commits. Failed frames retain this snapshot conservatively. It replaces the previous recovery
+    cache only after `bound` reaches main. Protocol version 6 marks these ownership-bearing fields `[T]`.
+  - Disk content reconcile waits through this handoff. `openDoc` registers an unready view; main sends `bodyReady`
+    only after applying `bound` and receiving acknowledgements for its initial buffered edits. Until all registered
+    views are ready, content merge jobs defer before reading/applying a merge, rechecking readiness after I/O and
+    yields. Ready or close wakes the deferred doc. Otherwise a pass could conflict-copy a newer native editor save
+    while attach recovery was awaiting its frame commit, even though attachment then merged it cleanly.
+    The initial listing starts only after engine readiness has registered the open views; a visibility event during
+    worker initialization cannot race that ordering with an unbound listing.
   - On a conflict, the worker writes the conflict copy itself (boundDisk: precondition `absent`, retried on I/O
     errors, notice `conflict-copy`).
   - **A conflict copy not yet written exists only in worker memory and is lost if the worker dies.** The sim device
@@ -1037,6 +1089,27 @@ cold ──load──▶ resident ──bind──▶ bound
   editors. The user's restart is a new runtime, which binds every view as at a first open. Text the dead engine took
   but never committed is still in the editor: the bind merge brings it back, or keeps the editor side as a conflict
   copy when the replica moved meanwhile (sim/device.test.ts "engine killed mid-typing").
+
+**Desktop quit durability.** `Plugin.onunload` is not awaited. YAOS registers an awaited workspace `quit` task and
+holds the desktop native close event until it finishes: real Obsidian otherwise destroys the renderer after
+three seconds, even with an unfinished quit task. The native listener also identifies a pending close so repeated
+renderer unloads can be held; a reload without native close retains Obsidian's own behavior. Both listeners are
+removed on plugin unload (`host/desktopQuitGuard.ts`).
+
+The task saves views, drains opening/attaching bindings and their buffered client changes, saves any rebased
+startup text, drains again, and flushes host events before requesting `prepareQuit`. The worker stops admitting
+background work, disconnects the relay, drains the running reconcile/config/blob work, and commits pending body
+frames. For each bound doc it reads the actual saved bytes, verifies stat after the read and the synced path
+identity, and records a recovery base only for a text the replica has absorbed (current text, last disk text, or
+a known save candidate). An outside edit is left for recovery merge. An older known save gets no current body
+version. It then flushes mirrors and stops storage before releasing the close guard. Failure leaves the window
+open with a notice; it must not acknowledge a successful checkpoint. These are terminal shutdown operations,
+not a reusable flush while the runtime keeps accepting edits.
+
+The real-app regression closes via the actual titlebar button and waits for every profile process to exit before
+relaunch. `check-relaunch.mjs` requires a completed worker checkpoint for each restart in addition to the disk/editor
+oracle and early-typing coverage. The old-build negative control and both public-version timing matrix are recorded
+in `docs/handoff/linux-progress.md`.
 
 ### d.3 Two-way flow without double apply
 
@@ -3201,7 +3274,8 @@ src/
 
 These are enforced by `scripts/check-deps.mjs` (WP-D), a regex import scan run in CI.
 
-- `core/**` imports only `core/**`, `lib0`, `fflate`, and type-only `ports/**`.
+- `core/**` imports only `core/**`, `lib0`, `fflate`, and type-only `ports/**`,
+  with pure `js-yaml` parsing allowed only in `core/fileKind.ts` for drawing metadata.
 - `ports/**` and `protocol/**` (types) import only `core/**` types (plus type-only `@codemirror/state` in
   ports/workspace.ts).
 - `engine/**` imports `core`, `ports`, `protocol`, `yjs`, `lib0` and `fflate`.

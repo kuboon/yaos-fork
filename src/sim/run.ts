@@ -770,21 +770,24 @@ function canvasRunStats(w: CanvasWorld, devs: readonly SimDevice[], merges0: typ
 }
 
 /** ddmin over plan steps: the smallest plan (within `maxRuns`) for which `fails(report)` still holds. */
-export async function minimizePlan(cfg: SimConfig, plan: readonly Step[], fails: (r: SimReport) => boolean, maxRuns = 200): Promise<{ plan: Step[]; runs: number }> {
+/** `stop`: asked before each re-run; once it answers true, returns the smallest failing plan found so far (soak's wall-clock cap). */
+export async function minimizePlan(cfg: SimConfig, plan: readonly Step[], fails: (r: SimReport) => boolean, maxRuns = 200, stop?: () => boolean): Promise<{ plan: Step[]; runs: number }> {
 	let cur = [...plan];
 	let runs = 0;
 	let n = 2;
+	let stopped = false;
+	const spent = () => runs >= maxRuns || (stopped ||= stop?.() === true);
 	const test = async (p: Step[]) => {
 		runs++;
 		return fails(await runSim(cfg, p));
 	};
-	while (cur.length >= 1 && runs < maxRuns) {
+	while (cur.length >= 1 && !spent()) {
 		const size = Math.ceil(cur.length / n);
 		const chunks: Step[][] = [];
 		for (let s = 0; s < cur.length; s += size) chunks.push(cur.slice(s, s + size));
 		let reduced = false;
 		for (const ch of chunks) {
-			if (runs >= maxRuns) break;
+			if (spent()) break;
 			if (ch.length < cur.length && (await test(ch))) {
 				cur = ch;
 				n = 2;
@@ -793,7 +796,7 @@ export async function minimizePlan(cfg: SimConfig, plan: readonly Step[], fails:
 			}
 		}
 		if (!reduced && chunks.length > 2) {
-			for (let k = 0; k < chunks.length && runs < maxRuns; k++) {
+			for (let k = 0; k < chunks.length && !spent(); k++) {
 				const rest = chunks.filter((_, j) => j !== k).flat();
 				if (await test(rest)) {
 					cur = rest;

@@ -17,6 +17,7 @@ import type { BrakeReport, ConflictReason, ContentHash, DocId, DocKind, Observed
 import { bytesToHex } from "../../core/codec/lib0";
 import { FULL_RECONCILE_IDLE_MAX_MS, type Budgets } from "../../core/limits";
 import { pathKey } from "../../core/paths/pathKey";
+import { syncedFileKey } from "../../core/plan/planner";
 import type { EnginePorts } from "../../ports";
 import type { BlobPort } from "../../ports/blob";
 import type { TimerHandle } from "../../ports/clock";
@@ -65,7 +66,7 @@ export interface RuntimeOwner {
 	/** The keyring main stored (null before init). */
 	readonly keyring: HostKeyring | null;
 	readonly bound: BoundDocs;
-	readonly boundDisk: Pick<BoundDisk, "checkSaved" | "pendingConflictCopies">;
+	readonly boundDisk: Pick<BoundDisk, "checkSaved" | "pendingConflictCopies" | "opaqueReady">;
 	onEpochChanged(epoch: VaultEpoch | null): void;
 	onStorageLost(): void;
 	/** The server refused this store (phase revoked: retired or removed): replace it if the grant still holds. */
@@ -150,6 +151,8 @@ export class VaultRuntime {
 	recovered = false;
 	paused: boolean;
 	stopped = false;
+	private quiescing: Promise<void> | null = null;
+	private stopping: Promise<void> | null = null;
 	listingComplete = false;
 	brake: BrakeReport | null = null;
 	settings: EngineSettings;
@@ -228,7 +231,7 @@ export class VaultRuntime {
 			lineageSideFiles: (deviceId) => engine.link.sideFilesOf(deviceId),
 			clientVersion: o.clientVersion, vaultEpoch: o.vaultEpoch, sideFiles: engine.link.sideFiles, pathBases: o.pathBases ?? null, docDeletes: o.docDeletes ?? null, pathMoves: o.pathMoves ?? null,
 			provisionalBroadcast: o.settings.provisionalBroadcast, tuning: o.tuning, budgets: o.budgets,
-			onBoundText: (docId, changes, length, origin) => engine.bound.onText(docId, changes, length, origin),
+			onBoundText: (docId, changes, length, origin, recovery) => engine.bound.onText(docId, changes, length, origin, () => holder.rt?.log.boundText(docId) ?? null, recovery),
 			onFrameTaken: (docId) => engine.bound.frameTaken(docId),
 			onDocFrozen: (docId, reason) => holder.rt?.onFrozen(docId, reason),
 			onNsFold: (frames, reloaded) => holder.rt?.onNsFold(frames, reloaded),
@@ -326,6 +329,7 @@ export class VaultRuntime {
 				const b = o.engine.bound.get(docId);
 				return b !== undefined && (text === b.diskText || b.candidates.includes(text));
 			},
+			boundReady: (docId) => o.engine.bound.isReady(docId) && o.engine.boundDisk.opaqueReady(docId),
 			takeOwnFold: () => this.takeOwnFold(),
 			stopping: () => this.stopped,
 			diskConcurrency: c.budgets.diskOpConcurrency,
@@ -489,6 +493,8 @@ export class VaultRuntime {
 		const pathKeys: PathKey[] = [];
 		const ns = this.log.c.ns.state.entries;
 		for (const d of docIds) {
+			const bound = this.engine.bound.get(d);
+			if (bound && this.log.bodyDurable(d)) this.engine.bound.markDurable(bound, bound.version);
 			const e = ns.get(d);
 			if (e) pathKeys.push(e.pathKey);
 		}
@@ -656,7 +662,10 @@ export class VaultRuntime {
 			const s = this.rec.ctx.synced(b.docId);
 			if (!s || s.fileGone) continue;
 			const viewKey = pathKey(b.path);
-			if (viewKey === s.pathKey) continue;
+			// Native renames move the TFile before the synced record advances. After publication,
+			// reconciliation can consume the observed rename while the bound doc still keeps its
+			// old disk base. Use the same identity decision as openDoc, as well as pending ancestry.
+			if (viewKey === syncedFileKey(s, this.rec.ctx.renames, this.rec.ctx.pk) || ops.bindTarget(this, viewKey)?.docId === b.docId) continue;
 			owners ??= new Set([...this.rec.ctx.store.synced.values()].filter((e) => !e.fileGone).map((e) => e.pathKey));
 			const pair = `${viewKey}\u0000${s.pathKey}`;
 			if (!owners.has(viewKey) && !(passEnd && this.strayViews.get(b.docId) === pair)) {
@@ -789,9 +798,14 @@ export class VaultRuntime {
 	}
 
 	closeDoc(docId: DocId, viewId: number): void {
-		if (!this.engine.bound.remove(docId, viewId)) return;
-		this.log.unbind(docId);
-		this.sched.request({ t: "docs", docIds: [docId], pathKeys: [] });
+		if (!this.engine.bound.get(docId)) return;
+		const last = this.engine.bound.remove(docId, viewId);
+		if (last) this.log.unbind(docId);
+		if (last || this.engine.bound.isReady(docId)) this.sched.request({ t: "docs", docIds: [docId], pathKeys: [] });
+	}
+
+	bodyReady(docId: DocId, viewId: number): void {
+		if (!this.stopped && this.engine.bound.markReady(docId, viewId)) this.sched.request({ t: "docs", docIds: [docId], pathKeys: [] });
 	}
 
 	boundSaved(docId: DocId, path: VaultPath, stat: VaultStat): void {
@@ -913,22 +927,29 @@ export class VaultRuntime {
 	}
 
 	/** crash: the carrier died (sim/tests): the socket goes first so nothing in flight escapes. */
-	async stop(crash = false): Promise<void> {
-		if (this.stopped) return;
-		this.stopped = true;
-		this.clearHiddenTimer();
-		this.creators.stop();
-		if (crash) this.log.disconnect();
-		this.sched.stop();
-		// Transfers end at once (aborted; no pass job awaits one); the pass in flight starts no further job.
-		const blobs = this.blobs?.stop();
-		await this.sched.drain().catch(() => undefined);
-		if (this.cfgRunning) await this.cfgRunning.catch(() => undefined);
-		await blobs?.catch(() => undefined);
-		for (const off of this.offs) off();
-		await this.mirror?.stop();
-		await this.heldMirror?.idle();
-		await this.log.stop();
+	/** Stop admission and network churn before the final local checkpoint; do not destroy its storage yet. */
+	quiesce(): Promise<void> {
+		return this.quiescing ??= (async () => {
+			this.stopped = true;
+			this.clearHiddenTimer();
+			this.creators.stop();
+			this.log.disconnect();
+			this.sched.stop();
+			const blobs = this.blobs?.stop();
+			await this.sched.drain().catch(() => undefined);
+			if (this.cfgRunning) await this.cfgRunning.catch(() => undefined);
+			await blobs?.catch(() => undefined);
+		})();
+	}
+
+	stop(): Promise<void> {
+		return this.stopping ??= (async () => {
+			await this.quiesce();
+			for (const off of this.offs) off();
+			await this.mirror?.stop();
+			await this.heldMirror?.idle();
+			await this.log.stop();
+		})();
 	}
 }
 

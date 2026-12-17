@@ -68,12 +68,7 @@ export function leafOf(path: VaultPath): string {
 	return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** Split a leaf into stem and extension (last dot, not a leading dot). */
-export function splitExt(leaf: string): { stem: string; ext: string } {
-	const dot = leaf.lastIndexOf(".");
-	if (dot <= 0) return { stem: leaf, ext: "" };
-	return { stem: leaf.slice(0, dot), ext: leaf.slice(dot) };
-}
+export { splitExt } from "../paths/segments";
 
 export function joinPath(parent: string, leaf: string): VaultPath {
 	return parent === "" ? leaf : `${parent}/${leaf}`;

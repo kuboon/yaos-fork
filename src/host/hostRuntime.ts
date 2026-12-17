@@ -90,6 +90,7 @@ export class HostRuntime {
 			conflictLabel: () => deps.identity.deviceLabel,
 			tzOffsetMinutes: () => -new Date().getTimezoneOffset(),
 			notice: (level, code, message) => deps.ui.onNotice(level, code, message),
+			fatal: (message) => this.engine.fail(message),
 			link: {
 				post: (m) => void this.engine.post(m as Parameters<EngineHost["post"]>[0]), // binding posts events only
 				openDoc: (path, viewId) => this.engine.request({ t: "openDoc", path, viewId }),
@@ -139,6 +140,11 @@ export class HostRuntime {
 		return this.deviceClass;
 	}
 
+	/** A failed worker cannot checkpoint the saved editor tail; recover it before allowing the process to quit. */
+	get needsQuitRecovery(): boolean {
+		return !this.stopped && this.engine.isStopped && this.bindings.hasQuitRecovery(this.deps.workspace.listMarkdownViews());
+	}
+
 	async start(): Promise<void> {
 		this.offs.push(this.deps.vault.onEvent((e) => {
 			this.bindings.onVaultEvent(e);
@@ -147,6 +153,20 @@ export class HostRuntime {
 		}));
 		this.offs.push(this.deps.platform.onLifecycle((e) => this.onLifecycle(e)));
 		await this.engine.start();
+	}
+
+	/** Obsidian's quit Tasks await this; onunload itself is not awaited. */
+	async prepareQuit(): Promise<void> {
+		for (const view of this.deps.workspace.listMarkdownViews()) await view.save();
+		if (this.engine.isReady) {
+			await this.bindings.settle();
+			// Attachment can rebase the startup typing over recovered edits. Save that result too.
+			for (const view of this.deps.workspace.listMarkdownViews()) await view.save();
+			await this.bindings.settle();
+		}
+		this.bindings.flushAll();
+		this.batcher.flush();
+		if (this.engine.isReady) await this.engine.request({ t: "prepareQuit" });
 	}
 
 	async stop(): Promise<void> {
@@ -169,6 +189,9 @@ export class HostRuntime {
 
 	/** Full listing -> observations (sequential chunks, each acked). Coalesces concurrent calls. */
 	scan(): Promise<void> {
+		// onReady registers editor bindings before the first listing. A visibility event during worker startup
+		// must not race that ordering with a listing which says those surviving editors are unbound.
+		if (!this.engine.isReady || this.stopped) return Promise.resolve();
 		if (this.scanning) {
 			this.rescanWanted = true;
 			return this.scanning;

@@ -43,6 +43,8 @@ export interface ControllerEnv {
 	readonly clock: ClockPort;
 	/** Obsidian's SecretStorage (App.secretStorage, obsidian.d.ts :458). Absent: this device can hold no key. */
 	readonly secrets?: SecretStorageLike | null;
+	/** Native desktop DOMStorage flush; in-memory test stores already persist synchronously. */
+	readonly flushSecrets?: () => void;
 	/**
 	 * Vault-local storage (App.loadLocalStorage / saveLocalStorage, d.ts :472 / :480): the one-time notice flag, the
 	 * install record (installRecord.ts, identity-per-store §2.4) and the local settings record (localSettings.ts, §8).
@@ -147,7 +149,7 @@ export class YaosController {
 	private keyStoreFor(vaultId: string): VaultKeyStore | null {
 		const secrets = this.env.secrets;
 		if (!secrets) return null;
-		if (this.keyStore?.vaultId !== vaultId) this.keyStore = new VaultKeyStore(secrets, vaultId, this.env.clock);
+		if (this.keyStore?.vaultId !== vaultId) this.keyStore = new VaultKeyStore(secrets, vaultId, this.env.clock, undefined, this.env.flushSecrets);
 		return this.keyStore;
 	}
 
@@ -207,6 +209,20 @@ export class YaosController {
 
 	stop(): Promise<void> {
 		return this.serial(() => this.stopNow());
+	}
+
+	prepareQuit(): Promise<void> {
+		return this.serial(async () => {
+			if (this.runtime?.needsQuitRecovery) {
+				// Closing is an explicit user action. The failed carrier remains terminal; a fresh runtime
+				// consumes the surviving view's confirmed ancestry/journal, then takes the ordinary quit checkpoint.
+				await this.stopNow();
+				await this.startNow();
+				if (!this.runtime || this.run.phase === "failed") throw new Error("Could not recover the sync engine to finish saving");
+			}
+			await this.runtime?.prepareQuit();
+			await this.stopNow();
+		});
 	}
 
 	restartEngine(): Promise<void> {
