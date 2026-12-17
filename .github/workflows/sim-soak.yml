@@ -45,9 +45,13 @@ permissions:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       run: ${{ steps.check.outputs.run }}
       first_seed: ${{ steps.seed.outputs.first_seed }}
+      # Expressions have no arithmetic: the soak job's and step's timeouts (budget + 90 / + 50 minutes) are computed here.
+      soak_job_timeout: ${{ steps.timeouts.outputs.job }}
+      soak_step_timeout: ${{ steps.timeouts.outputs.step }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -83,11 +87,19 @@ jobs:
           FIRST_SEED: ${{ inputs.first_seed || '' }}
         run: echo "first_seed=${FIRST_SEED:-$(( 1000 + (RANDOM << 15 | RANDOM) % 2000000000 ))}" >> "$GITHUB_OUTPUT"
 
+      - name: Soak timeouts
+        id: timeouts
+        env:
+          MINUTES: ${{ inputs.minutes || '60' }}
+        run: |
+          case "$MINUTES" in ''|*[!0-9]*) echo "::error::minutes must be a whole number: $MINUTES"; exit 1 ;; esac
+          { echo "job=$(( MINUTES + 90 ))"; echo "step=$(( MINUTES + 50 ))"; } >> "$GITHUB_OUTPUT"
+
   soak:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ fromJSON(inputs.minutes || '60') + 90 }}
+    timeout-minutes: ${{ fromJSON(needs.changes.outputs.soak_job_timeout) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -99,7 +111,7 @@ jobs:
       - run: npm ci
 
       - name: Soak
-        timeout-minutes: ${{ fromJSON(inputs.minutes || '60') + 50 }}
+        timeout-minutes: ${{ fromJSON(needs.changes.outputs.soak_step_timeout) }}
         env:
           MINUTES: ${{ inputs.minutes || '60' }}
           MASTER_SEED: ${{ inputs.master_seed || '' }}
