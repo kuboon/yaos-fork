@@ -74,12 +74,15 @@ export class World {
 	readonly side = new MemSideFiles();
 	/** Held-text files, wired to the store at each boot as the vault runtime wires them. */
 	heldMirror: HeldTextMirror | null = null;
+	/** The kept renames (opts.epochRenames), as MetaPathMove holds them: ReconcilerDeps.forgetRenamesFrom drops them. */
+	readonly moves: ObservedRename[];
 
 	constructor(readonly opts: WorldOptions = {}) {
 		this.vault = new FakeVault(opts.caseInsensitive ?? false, () => this.clock.now());
 		this.vault.onEvent((e) => this.pending.push(e));
 		this.gateway = new FakeGateway(this.vault);
 		this.blobs = opts.blobs === false ? null : new FakeBlobs(opts.maxBlobBytes);
+		this.moves = [...(opts.epochRenames ?? [])];
 	}
 
 	get r(): Reconciler {
@@ -106,7 +109,12 @@ export class World {
 				docDeletesApplied: async (d: DocId) => void this.opts.docDeletes!.delete(d),
 			} : {}),
 			...(this.opts.pathDeleted ? { pathDeleted: (key: PathKey) => (this.opts.pathDeleted!.has(key) ? new Set(this.opts.pathDeleted!.get(key)) : null) } : {}),
-			...(this.opts.epochRenames ? { epochRenames: () => this.opts.epochRenames! } : {}),
+			...(this.opts.epochRenames ? {
+				epochRenames: () => this.moves,
+				forgetRenamesFrom: async (keys: readonly PathKey[]) => {
+					for (let i = this.moves.length - 1; i >= 0; i--) if (keys.includes(rec.ctx.pk(this.moves[i]!.from))) this.moves.splice(i, 1);
+				},
+			} : {}),
 			...(this.opts.keptRenames ? { keepUnrecordedRenames: async (r: readonly ObservedRename[]) => void this.opts.keptRenames!.push(...r) } : {}),
 			...(this.opts.deferOwnFold ? { takeOwnFold: () => this.ownQueue.splice(0) } : {}),
 			diskConcurrency: this.opts.diskConcurrency ?? 4,
