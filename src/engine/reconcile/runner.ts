@@ -79,6 +79,30 @@ export function toNsOp(op: PlannerOp): NsOp | null {
 }
 
 async function runOne(env: Env, op: PlannerOp): Promise<JobOutcome> {
+	const res = await runJob(env, op);
+	if (res === "ok") {
+		// conflictCopy moved the file at `from` aside for the doc: the path is the doc's from now on, as after a write.
+		const wrote = op.op === "diskMaterialize" || op.op === "fetchBlob" ? op.path : op.op === "diskRename" ? op.to : op.op === "conflictCopy" ? op.from : null;
+		if (wrote !== null) await forgetRenamesFrom(env, wrote);
+	}
+	return res;
+}
+
+/**
+ * The engine wrote a doc's file at `path`, or moved the file there aside for it: a rename observed off that path
+ * before took another file away, not this doc's. Kept, the planner read it as the user moving this doc's file
+ * (missing or reoccupied source) and published the renamed file as this doc's: an offline attach renamed a0 -> b0
+ * while unsynced, a peer's a0 came to a0 here (materialized, or fetched after a conflict copy of a new local a0),
+ * and the stale rename moved the peer's doc onto b0 with the local bytes, losing the peer's (soak seed 1023116925).
+ */
+async function forgetRenamesFrom(env: Env, path: VaultPath): Promise<void> {
+	const { ctx } = env;
+	const k = ctx.pk(path);
+	if (ctx.renames.some((r) => ctx.pk(r.from) === k)) ctx.renames = ctx.renames.filter((r) => ctx.pk(r.from) !== k);
+	if (ctx.deps.epochRenames?.().some((r) => ctx.pk(r.from) === k)) await ctx.deps.forgetRenamesFrom?.([k]);
+}
+
+async function runJob(env: Env, op: PlannerOp): Promise<JobOutcome> {
 	switch (op.op) {
 		case "prepareBlob": return prepareBlob(env, op);
 		case "rebind": return rebind(env, op);

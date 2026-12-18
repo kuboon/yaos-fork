@@ -93,7 +93,7 @@ export class HostileDevice {
 	private cryptoTop = 0;
 	private readonly random: SeededRandom;
 	private frameNo = 0;
-	/** Its committed-or-sent ns frames (for nsReplay): clientFrameId, frameNo, sealed payload, content. */
+	/** Its committed-or-sent ns frames of the current vault epoch (for nsReplay): clientFrameId, frameNo, sealed payload, content. */
 	private readonly sent: { readonly cfid: ClientFrameId; readonly frameNo: number; readonly payload: Uint8Array; readonly content: Uint8Array }[] = [];
 	private readonly ops: Promise<void>[] = [];
 	private readonly open = new Set<string>();
@@ -252,7 +252,13 @@ export class HostileDevice {
 			// a docId that existed there is a valid create here), and no client resends them across (the migration drops
 			// what it had not sent). Resent, the "create of an existing docId" left a live body-less entry in the new
 			// epoch that every device waited on (sim hostile seed 728951616).
-			if (this.epoch !== null && session.vaultEpoch !== this.epoch) this.unreceipted.clear();
+			// Its sent frames go too, for nsReplay: re-sealed into the new epoch, an old nsInvalid frame's "create of an
+			// existing docId" is a member's valid create of a docId the new epoch does not have yet (soak seed
+			// 2136248950: a live ns entry created by the hostile device on every device).
+			if (this.epoch !== null && session.vaultEpoch !== this.epoch) {
+				this.unreceipted.clear();
+				this.sent.length = 0;
+			}
 			this.epoch = session.vaultEpoch;
 			session.onEvent((ev) => {
 				if (ev.t === "closed") {

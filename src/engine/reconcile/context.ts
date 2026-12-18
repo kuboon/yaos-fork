@@ -143,6 +143,8 @@ export interface ReconcilerDeps {
 	 * planner's movedUntracked) where a lost store finds them (MetaPathMove, read back through `epochRenames`).
 	 */
 	readonly keepUnrecordedRenames?: (renames: readonly ObservedRename[]) => Promise<void>;
+	/** Drop the kept renames (keepUnrecordedRenames, epochRenames) off these source paths: the engine wrote a doc's file there since. */
+	readonly forgetRenamesFrom?: (keys: readonly PathKey[]) => Promise<void>;
 	/**
 	 * A bound doc's replica already holds `text` (canonical): a save of one of its editors read it, or it is the
 	 * last disk text the replica absorbed (boundDisk). Such a disk side is not an edit: the merge base is the text.

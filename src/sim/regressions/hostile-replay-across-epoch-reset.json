@@ -1,0 +1,317 @@
+{
+	"seed": 2136248950,
+	"config": {
+		"seed": 2136248950,
+		"devices": 5,
+		"steps": 80,
+		"faults": {
+			"engineCrash": 11.236,
+			"appCrash": 0,
+			"commitCrash": 0,
+			"idbWipe": 1.85,
+			"idbLost": 0.315,
+			"offline": 2.644,
+			"ioFail": 0,
+			"background": 5.851,
+			"socketDrop": 2.154,
+			"relayRestart": 0.649,
+			"relayDrain": 0,
+			"httpFail": 1.148,
+			"dailyLimit": 0,
+			"epochReset": 0.227,
+			"clockSkew": 0,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 19.617,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.414,
+		"randomTuning": true,
+		"ops": {
+			"type": 30,
+			"paste": 2,
+			"deleteToken": 6,
+			"open": 8,
+			"close": 4,
+			"switch": 3,
+			"mode": 2,
+			"create": 6,
+			"diskInsert": 10,
+			"diskDeleteToken": 3,
+			"rename": 5,
+			"delete": 6,
+			"attach": 0,
+			"attachRename": 0,
+			"attachDelete": 0,
+			"setting": 0,
+			"snapshot": 0,
+			"cleanUp": 0,
+			"importStorm": 0,
+			"massDelete": 0,
+			"folderMove": 0,
+			"massRename": 0,
+			"massOverwrite": 0,
+			"restoreTrash": 6,
+			"recreate": 4,
+			"bigNote": 0,
+			"bigReformat": 0,
+			"bigEdit": 0
+		}
+	},
+	"violations": [
+		{
+			"inv": "clean",
+			"detail": "hostile device: A: ns entry JVj4Q4eJIWTgejsm5Bxz5w (notes/hostile-dup.md, live) created by the hostile device"
+		},
+		{
+			"inv": "clean",
+			"detail": "hostile device: B: ns entry JVj4Q4eJIWTgejsm5Bxz5w (notes/hostile-dup.md, live) created by the hostile device"
+		},
+		{
+			"inv": "clean",
+			"detail": "hostile device: C: ns entry JVj4Q4eJIWTgejsm5Bxz5w (notes/hostile-dup.md, live) created by the hostile device"
+		},
+		{
+			"inv": "clean",
+			"detail": "hostile device: D: ns entry JVj4Q4eJIWTgejsm5Bxz5w (notes/hostile-dup.md, live) created by the hostile device"
+		},
+		{
+			"inv": "clean",
+			"detail": "hostile device: E: ns entry JVj4Q4eJIWTgejsm5Bxz5w (notes/hostile-dup.md, live) created by the hostile device"
+		}
+	],
+	"minimizedPlan": [
+		{
+			"i": 37,
+			"gapMs": 748,
+			"fault": {
+				"t": "hostile",
+				"kind": "oversizeFrame",
+				"pick": 0.9899839970748872
+			}
+		},
+		{
+			"i": 100,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 2,
+				"file": 2,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 101,
+			"gapMs": 158,
+			"canvas": {
+				"t": "cColor",
+				"dev": 3,
+				"file": 0.6073846111539751,
+				"node": 0.2535026005934924,
+				"clear": false
+			}
+		},
+		{
+			"i": 38,
+			"gapMs": 401,
+			"fault": {
+				"t": "hostile",
+				"kind": "wrongKind",
+				"pick": 0.9344269700814039
+			}
+		},
+		{
+			"i": 102,
+			"gapMs": 362,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 3,
+				"file": 0.9668935188092291,
+				"seed": 1703642581,
+				"move": false,
+				"sort": true,
+				"by": "user"
+			}
+		},
+		{
+			"i": 39,
+			"gapMs": 536,
+			"user": {
+				"t": "open",
+				"dev": 4,
+				"file": 0.27915195073001087
+			}
+		},
+		{
+			"i": 43,
+			"gapMs": 127,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.07236178871244192,
+				"pos": 0.16962345829233527,
+				"nl": false
+			}
+		},
+		{
+			"i": 44,
+			"gapMs": 433,
+			"fault": {
+				"t": "relayRestart"
+			}
+		},
+		{
+			"i": 45,
+			"gapMs": 606,
+			"fault": {
+				"t": "hostile",
+				"kind": "nsInvalid",
+				"pick": 0.06821211683563888
+			}
+		},
+		{
+			"i": 46,
+			"gapMs": 316,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.26899730088189244,
+				"pos": 0.7814091832842678,
+				"by": "user"
+			}
+		},
+		{
+			"i": 47,
+			"gapMs": 128,
+			"fault": {
+				"t": "hostile",
+				"kind": "badType",
+				"pick": 0.43686169595457613
+			}
+		},
+		{
+			"i": 48,
+			"gapMs": 1420,
+			"fault": {
+				"t": "offline",
+				"dev": 4,
+				"durationMs": 26580
+			}
+		},
+		{
+			"i": 104,
+			"gapMs": 354,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.8847528316546232,
+				"node": 0.18222062988206744,
+				"pos": 0.6617301008664072,
+				"del": false
+			}
+		},
+		{
+			"i": 49,
+			"gapMs": 1167,
+			"user": {
+				"t": "open",
+				"dev": 2,
+				"file": 0.5704221038613468
+			}
+		},
+		{
+			"i": 63,
+			"gapMs": 34,
+			"user": {
+				"t": "open",
+				"dev": 3,
+				"file": 0.3903033211827278
+			}
+		},
+		{
+			"i": 64,
+			"gapMs": 1291,
+			"user": {
+				"t": "rename",
+				"dev": 3,
+				"file": 0.544917369261384,
+				"name": 4
+			}
+		},
+		{
+			"i": 112,
+			"gapMs": 226,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.959070842480287,
+				"node": 0.5399146261624992,
+				"front": false
+			}
+		},
+		{
+			"i": 65,
+			"gapMs": 1338,
+			"fault": {
+				"t": "epochReset"
+			}
+		},
+		{
+			"i": 115,
+			"gapMs": 58,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 4,
+				"file": 0.19784270552918315,
+				"kind": "file",
+				"seed": 703857335
+			}
+		},
+		{
+			"i": 68,
+			"gapMs": 891,
+			"fault": {
+				"t": "hostile",
+				"kind": "nsReplay",
+				"pick": 0.7008652735967189
+			}
+		},
+		{
+			"i": 116,
+			"gapMs": 0,
+			"user": {
+				"t": "attachDelete",
+				"dev": 0,
+				"file": 0.29589712736196816
+			}
+		},
+		{
+			"i": 69,
+			"gapMs": 1037,
+			"fault": {
+				"t": "hostile",
+				"kind": "badWire",
+				"pick": 0.3938330018427223
+			}
+		}
+	],
+	"gitSha": "4840c98c529e4cd88dc8ab16721e8b2729505b8c",
+	"masterSeed": 949941715,
+	"label": "HOSTILE_FAULTS[10] short d5 s80 tuned races",
+	"note": "soak master seed 949941715 run #6: nsReplay re-sealed an old nsInvalid frame (create of an existing docId) after an epoch reset, where the create is valid; the hostile device now drops its sent frames on a new epoch"
+}

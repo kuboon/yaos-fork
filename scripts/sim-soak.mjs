@@ -4,9 +4,11 @@
 // The whole soak is reproducible from its master seed (logged at start): the same master seed draws the same
 // sequence of (seed, config) pairs; how many of them run depends on the time budget.
 //
-// Usage: npm run sim:soak -- [--minutes N] [--master-seed S] [--out DIR] [--require-coverage] [--max-runs N]
+// Usage: npm run sim:soak -- [--minutes N] [--master-seed S] [--out DIR] [--require-coverage] [--max-runs N] [--run N]
 //                             [--coverage-out FILE] [--small-prune]
 //        --small-prune: the small tombstone cap in every run (run.ts pruneWorld), not a fifth of them
+//        --run N: only the soak's run #N (draws runs 1..N-1 without running them): reproduces a log's `FAIL #N` with
+//                 its master seed
 //        npm run sim:soak -- --check-coverage FILE...   (sum --coverage-out files of parallel soaks; exit 1 if a key
 //                             outside COVERAGE_OPTIONAL summed to 0)
 // Env:   YAOS_SOAK_MINUTES, YAOS_SOAK_MASTER_SEED (same as the flags)
@@ -36,13 +38,14 @@ const SLOW_RUN_MINUTES = 5;
 const COVERAGE_OPTIONAL = new Set(["conflict.path-taken", "diag.frame-poisoned", "diag.upgrade-required"]);
 
 function args(argv) {
-	const o = { minutes: Number(process.env.YAOS_SOAK_MINUTES ?? 2), masterSeed: process.env.YAOS_SOAK_MASTER_SEED, out: "sim-failures", requireCoverage: false, maxRuns: Infinity, coverageOut: null, checkCoverage: null, smallPrune: false };
+	const o = { minutes: Number(process.env.YAOS_SOAK_MINUTES ?? 2), masterSeed: process.env.YAOS_SOAK_MASTER_SEED, out: "sim-failures", requireCoverage: false, maxRuns: Infinity, only: 0, coverageOut: null, checkCoverage: null, smallPrune: false };
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a === "--minutes") o.minutes = Number(argv[++i]);
 		else if (a === "--master-seed") o.masterSeed = argv[++i];
 		else if (a === "--out") o.out = argv[++i];
 		else if (a === "--max-runs") o.maxRuns = Number(argv[++i]);
+		else if (a === "--run") o.only = Number(argv[++i]);
 		else if (a === "--require-coverage") o.requireCoverage = true;
 		else if (a === "--small-prune") o.smallPrune = true;
 		else if (a === "--coverage-out") o.coverageOut = argv[++i];
@@ -51,6 +54,8 @@ function args(argv) {
 		if (o.checkCoverage) break;
 	}
 	if (!(o.minutes > 0)) throw new Error("sim-soak: --minutes must be > 0");
+	if (o.only !== 0 && !(Number.isInteger(o.only) && o.only > 0)) throw new Error("sim-soak: --run must be a run number (1, 2, ...)");
+	if (o.only > 0) o.maxRuns = o.only;
 	o.masterSeed = o.masterSeed === undefined || o.masterSeed === "" ? Math.floor(Math.random() * 2 ** 31) : Number(o.masterSeed);
 	return o;
 }
@@ -200,6 +205,7 @@ async function main() {
 		if (o.smallPrune && !cfg.smallPrune) cfg.smallPrune = true;
 		const label = o.smallPrune && !drawn.label.endsWith(" small-cap") ? `${drawn.label} small-cap` : drawn.label;
 		runs++;
+		if (o.only > 0 && runs < o.only) continue;
 		current = `seed ${cfg.seed}, ${label}`;
 		const runStart = Date.now();
 		let r;

@@ -204,3 +204,34 @@ test("a doc whose transfer is in flight is skipped, not failed: its later ops wa
 	await w.blobs!.settle();
 	assert.deepEqual(w.blobs!.woken.map((c) => c.path), ["img/r.png"], "the transfer's end names its doc and path");
 });
+
+/**
+ * Soak seed 1023116925: an attachment created offline and renamed a0 -> b0 before it was ever synced left the
+ * rename observed with no record (kept, MetaPathMove). A peer's a0 then came to a0 here; the stale rename read as
+ * the user moving that doc's file to b0, so the peer's doc took b0's bytes and the peer's own were lost. Once the
+ * engine has written a doc's file at a path, a rename off that path observed earlier is another file's.
+ */
+test("a rename kept from before a peer's file came to its source path does not move the peer's doc", async () => {
+	const w = new World({ epochRenames: [{ from: P("att/a0.png"), to: P("att/b0.png"), atMs: 1 }] });
+	await w.boot();
+	const mine = bytesOf(1688, 1);
+	const theirs = bytesOf(3322, 2);
+	w.blobs!.put(theirs);
+	const peer = w.log.remoteCreate(P("att/a0.png"), theirs);
+	await w.sync();
+	await wakePass(w);
+	assert.equal(w.synced(peer)?.path, "att/a0.png");
+	// The renamed file shows up here only now (its listing came late: hashed after the peer's doc was written).
+	w.vault.userWrite("att/b0.png", mine);
+	for (let i = 0; i < 3; i++) {
+		await w.sync();
+		await wakePass(w);
+	}
+	assert.deepEqual(w.vault.bytesOf("att/a0.png"), theirs, "the peer's bytes stay at its path");
+	assert.deepEqual(w.vault.bytesOf("att/b0.png"), mine, "the renamed local file stays where the user put it");
+	assert.equal(w.synced(peer)?.path, "att/a0.png");
+	assert.equal(w.log.entry(peer)?.path, "att/a0.png", "the peer's doc is not renamed");
+	assert.equal(w.log.entry(peer)?.blob?.hash, w.synced(peer)?.contentHash);
+	assert.ok(w.syncedByPath("att/b0.png") && w.syncedByPath("att/b0.png")!.docId !== peer, "b0 is its own new doc");
+	assert.deepEqual(w.moves, [], "the kept rename is dropped once the peer's file is written at its source");
+});

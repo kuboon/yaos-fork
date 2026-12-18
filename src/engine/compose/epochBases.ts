@@ -118,6 +118,13 @@ export class EpochBases {
 		return add.length;
 	}
 
+	/** Drop the stored renames off these source paths (ReconcilerDeps.forgetRenamesFrom); returns how many. */
+	async forget(keys: readonly PathKey[]): Promise<number> {
+		const gone = keys.filter((k) => this.moves.delete(k));
+		if (gone.length > 0) await this.repo.dropPathBases(gone.map(pathMoveKey));
+		return gone.length;
+	}
+
 	/** What the old doc of this id deleted (MetaDocDeletes); null = nothing left to apply. */
 	docDeletes(d: DocId): OldDocDeletes | null {
 		return this.docDels.get(d) ?? null;

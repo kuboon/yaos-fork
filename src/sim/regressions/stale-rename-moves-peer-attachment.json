@@ -1,0 +1,1403 @@
+{
+	"seed": 1023116925,
+	"config": {
+		"seed": 1023116925,
+		"devices": 2,
+		"steps": 119,
+		"faults": {
+			"engineCrash": 7.043,
+			"appCrash": 2.054,
+			"commitCrash": 4.304,
+			"idbWipe": 0,
+			"idbLost": 0.358,
+			"offline": 3.996,
+			"ioFail": 1.034,
+			"background": 0,
+			"socketDrop": 4.737,
+			"relayRestart": 0.604,
+			"relayDrain": 0,
+			"httpFail": 0,
+			"dailyLimit": 0,
+			"epochReset": 0,
+			"clockSkew": 0,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0.273,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.302,
+		"randomTuning": true,
+		"ops": {
+			"type": 30,
+			"paste": 2,
+			"deleteToken": 6,
+			"open": 8,
+			"close": 4,
+			"switch": 3,
+			"mode": 2,
+			"create": 6,
+			"diskInsert": 10,
+			"diskDeleteToken": 3,
+			"rename": 5,
+			"delete": 6,
+			"attach": 0,
+			"attachRename": 0,
+			"attachDelete": 0,
+			"setting": 0,
+			"snapshot": 0,
+			"cleanUp": 0,
+			"importStorm": 0,
+			"massDelete": 0,
+			"folderMove": 0,
+			"massRename": 0,
+			"massOverwrite": 0,
+			"restoreTrash": 6,
+			"recreate": 4,
+			"bigNote": 0,
+			"bigReformat": 0,
+			"bigEdit": 0
+		},
+		"cleanups": 0.024,
+		"tuning": {
+			"blobGcGraceMs": 97787
+		}
+	},
+	"violations": [
+		{
+			"inv": "tokens",
+			"detail": "lost [B.146] (attach on B at step 146)"
+		},
+		{
+			"inv": "destroyed",
+			"detail": "[B.146] was on A:att/a0.png (sync) and is gone"
+		}
+	],
+	"minimizedPlan": [
+		{
+			"i": 5,
+			"gapMs": 666,
+			"fault": {
+				"t": "offline",
+				"dev": 0,
+				"durationMs": 85378
+			}
+		},
+		{
+			"i": 6,
+			"gapMs": 1449,
+			"user": {
+				"t": "recreate",
+				"dev": 0,
+				"file": 0.8464378716889769
+			}
+		},
+		{
+			"i": 17,
+			"gapMs": 611,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.6901223389431834,
+				"pos": 0.16987208649516106,
+				"by": "external"
+			}
+		},
+		{
+			"i": 18,
+			"gapMs": 1143,
+			"fault": {
+				"t": "engineCrash",
+				"dev": 1
+			}
+		},
+		{
+			"i": 19,
+			"gapMs": 1323,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 3
+			}
+		},
+		{
+			"i": 126,
+			"gapMs": 229,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 1,
+				"file": 0.3015142218209803,
+				"target": "edge",
+				"pick": 0.8745732649695128,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 20,
+			"gapMs": 207,
+			"user": {
+				"t": "paste",
+				"dev": 1,
+				"view": 0.5761898027267307,
+				"pos": 0.6901898682117462,
+				"lines": 154
+			}
+		},
+		{
+			"i": 21,
+			"gapMs": 1476,
+			"user": {
+				"t": "rename",
+				"dev": 1,
+				"file": 0.7894584238529205,
+				"name": 7
+			}
+		},
+		{
+			"i": 22,
+			"gapMs": 1452,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.4069378678686917,
+				"pos": 0.2681112454738468,
+				"nl": false
+			}
+		},
+		{
+			"i": 23,
+			"gapMs": 544,
+			"fault": {
+				"t": "offline",
+				"dev": 0,
+				"durationMs": 112008
+			}
+		},
+		{
+			"i": 128,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 0,
+				"name": 1,
+				"size": 3655
+			}
+		},
+		{
+			"i": 24,
+			"gapMs": 1386,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.4567095523234457,
+				"pos": 0.988799718208611,
+				"nl": false
+			}
+		},
+		{
+			"i": 25,
+			"gapMs": 1390,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.7196463723666966,
+				"pos": 0.5413398940581828,
+				"nl": false
+			}
+		},
+		{
+			"i": 26,
+			"gapMs": 540,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.9142935033887625,
+				"pos": 0.6458173920400441,
+				"nl": false
+			}
+		},
+		{
+			"i": 27,
+			"gapMs": 1310,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.45528670330531895,
+				"pos": 0.27744736056774855,
+				"nl": false
+			}
+		},
+		{
+			"i": 28,
+			"gapMs": 1494,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.9745909248013049,
+				"pos": 0.2985816397704184,
+				"by": "user"
+			}
+		},
+		{
+			"i": 29,
+			"gapMs": 361,
+			"fault": {
+				"t": "socketDrop",
+				"dev": 0,
+				"code": 1006
+			}
+		},
+		{
+			"i": 30,
+			"gapMs": 113,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.9506650676485151,
+				"pos": 0.22731422539800406,
+				"nl": false
+			}
+		},
+		{
+			"i": 31,
+			"gapMs": 247,
+			"user": {
+				"t": "close",
+				"dev": 0,
+				"view": 0.9944201258476824
+			}
+		},
+		{
+			"i": 130,
+			"gapMs": 244,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.31740363291464746,
+				"kind": "text",
+				"seed": 1071248003
+			}
+		},
+		{
+			"i": 32,
+			"gapMs": 389,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.25407985993660986,
+				"pos": 0.03982046013697982,
+				"nl": false
+			}
+		},
+		{
+			"i": 33,
+			"gapMs": 1031,
+			"user": {
+				"t": "recreate",
+				"dev": 1,
+				"file": 0.3160440104547888
+			}
+		},
+		{
+			"i": 34,
+			"gapMs": 358,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.7603450894821435
+			}
+		},
+		{
+			"i": 35,
+			"gapMs": 1073,
+			"fault": {
+				"t": "commitCrash",
+				"dev": 1,
+				"commits": 7,
+				"when": "after",
+				"downMs": 7083
+			}
+		},
+		{
+			"i": 36,
+			"gapMs": 791,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.5027597504667938,
+				"pos": 0.17272596061229706,
+				"nl": false
+			}
+		},
+		{
+			"i": 37,
+			"gapMs": 871,
+			"fault": {
+				"t": "engineCrash",
+				"dev": 0
+			}
+		},
+		{
+			"i": 38,
+			"gapMs": 1378,
+			"user": {
+				"t": "deleteToken",
+				"dev": 0,
+				"view": 0.9479804798029363,
+				"pick": 0.6030728092882782
+			}
+		},
+		{
+			"i": 39,
+			"gapMs": 1189,
+			"fault": {
+				"t": "engineCrash",
+				"dev": 0
+			}
+		},
+		{
+			"i": 40,
+			"gapMs": 463,
+			"user": {
+				"t": "create",
+				"dev": 0,
+				"name": 2
+			}
+		},
+		{
+			"i": 132,
+			"gapMs": 207,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.31332072289660573,
+				"node": 0.5380030276719481,
+				"pos": 0.7231344904284924,
+				"del": true
+			}
+		},
+		{
+			"i": 41,
+			"gapMs": 1235,
+			"user": {
+				"t": "diskDeleteToken",
+				"dev": 0,
+				"file": 0.12187907472252846,
+				"pick": 0.7253003069199622,
+				"by": "user"
+			}
+		},
+		{
+			"i": 134,
+			"gapMs": 500,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.43062713253311813,
+				"node": 0.8348041323479265,
+				"pos": 0.7209551518317312,
+				"del": false
+			}
+		},
+		{
+			"i": 42,
+			"gapMs": 1318,
+			"user": {
+				"t": "restoreTrash",
+				"dev": 1,
+				"pick": 0.3996796878054738
+			}
+		},
+		{
+			"i": 43,
+			"gapMs": 1401,
+			"user": {
+				"t": "mode",
+				"dev": 0,
+				"view": 0.7308034494053572
+			}
+		},
+		{
+			"i": 135,
+			"gapMs": 121,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 1,
+				"file": 0.2054422814399004,
+				"target": "node",
+				"pick": 0.43215817608870566,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 44,
+			"gapMs": 648,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.22439206298440695,
+				"pos": 0.2962894106749445,
+				"nl": false
+			}
+		},
+		{
+			"i": 45,
+			"gapMs": 658,
+			"user": {
+				"t": "rename",
+				"dev": 1,
+				"file": 0.7156491237692535,
+				"name": 4
+			}
+		},
+		{
+			"i": 46,
+			"gapMs": 576,
+			"fault": {
+				"t": "socketDrop",
+				"dev": 0,
+				"code": 1006
+			}
+		},
+		{
+			"i": 47,
+			"gapMs": 1044,
+			"fault": {
+				"t": "socketDrop",
+				"dev": 1,
+				"code": 1001
+			}
+		},
+		{
+			"i": 48,
+			"gapMs": 148,
+			"fault": {
+				"t": "offline",
+				"dev": 0,
+				"durationMs": 35195
+			}
+		},
+		{
+			"i": 49,
+			"gapMs": 944,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.32714093825779855,
+				"pos": 0.8484969055280089,
+				"nl": false
+			}
+		},
+		{
+			"i": 50,
+			"gapMs": 1172,
+			"fault": {
+				"t": "commitCrash",
+				"dev": 1,
+				"commits": 8,
+				"when": "before",
+				"downMs": 2601
+			}
+		},
+		{
+			"i": 137,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 0,
+				"name": 0,
+				"size": 1688
+			}
+		},
+		{
+			"i": 51,
+			"gapMs": 1354,
+			"user": {
+				"t": "switch",
+				"dev": 0,
+				"view": 0.6411760104820132,
+				"file": 0.89831558521837
+			}
+		},
+		{
+			"i": 52,
+			"gapMs": 1028,
+			"fault": {
+				"t": "engineCrash",
+				"dev": 0
+			}
+		},
+		{
+			"i": 139,
+			"gapMs": 73,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 1,
+				"file": 0.05226551438681781,
+				"from": 0.9579351139254868,
+				"to": 0.10312989191152155,
+				"seed": 1604121780
+			}
+		},
+		{
+			"i": 53,
+			"gapMs": 767,
+			"fault": {
+				"t": "engineCrash",
+				"dev": 1
+			}
+		},
+		{
+			"i": 55,
+			"gapMs": 1188,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.9607062137220055,
+				"pos": 0.7400633485522121,
+				"nl": false
+			}
+		},
+		{
+			"i": 141,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 1,
+				"file": 1,
+				"key": 1,
+				"del": false
+			}
+		},
+		{
+			"i": 56,
+			"gapMs": 513,
+			"user": {
+				"t": "close",
+				"dev": 1,
+				"view": 0.103304925840348
+			}
+		},
+		{
+			"i": 142,
+			"gapMs": 379,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.9158854784909636,
+				"node": 0.8505669583100826,
+				"pos": 0.8703100583516061,
+				"del": false
+			}
+		},
+		{
+			"i": 57,
+			"gapMs": 1354,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.35351828462444246,
+				"pos": 0.29035384370945394,
+				"by": "user"
+			}
+		},
+		{
+			"i": 58,
+			"gapMs": 644,
+			"user": {
+				"t": "open",
+				"dev": 0,
+				"file": 0.2790092546492815
+			}
+		},
+		{
+			"i": 60,
+			"gapMs": 1390,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.5626513094175607,
+				"pos": 0.5880111767910421,
+				"nl": false
+			}
+		},
+		{
+			"i": 144,
+			"gapMs": 300,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.2827711838763207,
+				"node": 0.8111585243605077,
+				"front": false
+			}
+		},
+		{
+			"i": 61,
+			"gapMs": 404,
+			"user": {
+				"t": "restoreTrash",
+				"dev": 1,
+				"pick": 0.2737530425656587
+			}
+		},
+		{
+			"i": 62,
+			"gapMs": 672,
+			"fault": {
+				"t": "commitCrash",
+				"dev": 1,
+				"commits": 1,
+				"when": "after",
+				"downMs": 6340
+			}
+		},
+		{
+			"i": 63,
+			"gapMs": 34,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.6122075472958386,
+				"pos": 0.37791943876072764,
+				"nl": false
+			}
+		},
+		{
+			"i": 145,
+			"gapMs": 448,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.42277629277668893,
+				"target": "node",
+				"pick": 0.9304158862214535,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 64,
+			"gapMs": 559,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.8163261245936155,
+				"pos": 0.6894737265538424,
+				"nl": false
+			}
+		},
+		{
+			"i": 65,
+			"gapMs": 1305,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.9846713009756058,
+				"pos": 0.192392744589597,
+				"nl": false
+			}
+		},
+		{
+			"i": 66,
+			"gapMs": 459,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.37000969238579273,
+				"pos": 0.8454831324052066,
+				"by": "external"
+			}
+		},
+		{
+			"i": 67,
+			"gapMs": 810,
+			"fault": {
+				"t": "offline",
+				"dev": 0,
+				"durationMs": 104654
+			}
+		},
+		{
+			"i": 68,
+			"gapMs": 1066,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.891787909436971
+			}
+		},
+		{
+			"i": 69,
+			"gapMs": 878,
+			"fault": {
+				"t": "socketDrop",
+				"dev": 1,
+				"code": 1006
+			}
+		},
+		{
+			"i": 70,
+			"gapMs": 368,
+			"fault": {
+				"t": "offline",
+				"dev": 0,
+				"durationMs": 23026
+			}
+		},
+		{
+			"i": 71,
+			"gapMs": 789,
+			"user": {
+				"t": "switch",
+				"dev": 0,
+				"view": 0.05096453498117626,
+				"file": 0.8554443093016744
+			}
+		},
+		{
+			"i": 146,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 1,
+				"name": 0,
+				"size": 3322
+			}
+		},
+		{
+			"i": 147,
+			"gapMs": 78,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 1,
+				"file": 0.08466875972226262,
+				"kind": "text",
+				"seed": 2085811610
+			}
+		},
+		{
+			"i": 72,
+			"gapMs": 573,
+			"user": {
+				"t": "restoreTrash",
+				"dev": 0,
+				"pick": 0.3244091316591948
+			}
+		},
+		{
+			"i": 73,
+			"gapMs": 640,
+			"fault": {
+				"t": "socketDrop",
+				"dev": 1,
+				"code": 1001
+			}
+		},
+		{
+			"i": 74,
+			"gapMs": 527,
+			"user": {
+				"t": "close",
+				"dev": 0,
+				"view": 0.5276617940980941
+			}
+		},
+		{
+			"i": 75,
+			"gapMs": 35,
+			"user": {
+				"t": "deleteToken",
+				"dev": 1,
+				"view": 0.26797947753220797,
+				"pick": 0.218946551438421
+			}
+		},
+		{
+			"i": 148,
+			"gapMs": 216,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 0,
+				"file": 0.9271137418691069,
+				"node": 0.09724420914426446
+			}
+		},
+		{
+			"i": 76,
+			"gapMs": 241,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.8070238318759948,
+				"pos": 0.37604169454425573,
+				"nl": false
+			}
+		},
+		{
+			"i": 77,
+			"gapMs": 343,
+			"user": {
+				"t": "restoreTrash",
+				"dev": 0,
+				"pick": 0.1425374539103359
+			}
+		},
+		{
+			"i": 78,
+			"gapMs": 1208,
+			"fault": {
+				"t": "offline",
+				"dev": 1,
+				"durationMs": 103554
+			}
+		},
+		{
+			"i": 79,
+			"gapMs": 450,
+			"fault": {
+				"t": "engineCrash",
+				"dev": 0
+			}
+		},
+		{
+			"i": 80,
+			"gapMs": 402,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 3
+			}
+		},
+		{
+			"i": 149,
+			"gapMs": 0,
+			"user": {
+				"t": "attachRename",
+				"dev": 0,
+				"file": 0.1938145961612463,
+				"name": 0
+			}
+		},
+		{
+			"i": 81,
+			"gapMs": 650,
+			"fault": {
+				"t": "commitCrash",
+				"dev": 1,
+				"commits": 8,
+				"when": "after",
+				"downMs": 1581
+			}
+		},
+		{
+			"i": 82,
+			"gapMs": 363,
+			"user": {
+				"t": "delete",
+				"dev": 1,
+				"file": 0.20657671452499926
+			}
+		},
+		{
+			"i": 83,
+			"gapMs": 415,
+			"fault": {
+				"t": "commitCrash",
+				"dev": 0,
+				"commits": 10,
+				"when": "before",
+				"downMs": 8648
+			}
+		},
+		{
+			"i": 84,
+			"gapMs": 514,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.128825094550848,
+				"pos": 0.28324723499827087,
+				"nl": true
+			}
+		},
+		{
+			"i": 85,
+			"gapMs": 467,
+			"user": {
+				"t": "delete",
+				"dev": 1,
+				"file": 0.5205347533337772
+			}
+		},
+		{
+			"i": 86,
+			"gapMs": 718,
+			"user": {
+				"t": "delete",
+				"dev": 1,
+				"file": 0.7250147147569805
+			}
+		},
+		{
+			"i": 87,
+			"gapMs": 1326,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.8461040989495814,
+				"pos": 0.1495790344197303,
+				"by": "user"
+			}
+		},
+		{
+			"i": 88,
+			"gapMs": 910,
+			"user": {
+				"t": "recreate",
+				"dev": 0,
+				"file": 0.6579097267240286
+			}
+		},
+		{
+			"i": 89,
+			"gapMs": 601,
+			"user": {
+				"t": "create",
+				"dev": 1,
+				"name": 0
+			}
+		},
+		{
+			"i": 90,
+			"gapMs": 504,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.5573445165064186,
+				"pos": 0.6476993330288678,
+				"nl": false
+			}
+		},
+		{
+			"i": 91,
+			"gapMs": 1439,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.5364282303489745,
+				"pos": 0.4594760751351714,
+				"nl": false
+			}
+		},
+		{
+			"i": 92,
+			"gapMs": 1392,
+			"user": {
+				"t": "deleteToken",
+				"dev": 0,
+				"view": 0.535638156812638,
+				"pick": 0.7703253696672618
+			}
+		},
+		{
+			"i": 93,
+			"gapMs": 818,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.8644973190966994,
+				"pos": 0.1509591571521014,
+				"nl": false
+			}
+		},
+		{
+			"i": 94,
+			"gapMs": 1485,
+			"fault": {
+				"t": "commitCrash",
+				"dev": 0,
+				"commits": 8,
+				"when": "before",
+				"downMs": 4199
+			}
+		},
+		{
+			"i": 152,
+			"gapMs": 272,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.5588621778879315,
+				"edge": 0.04843976441770792,
+				"what": "sides",
+				"pick": 0.14239894761703908
+			}
+		},
+		{
+			"i": 95,
+			"gapMs": 520,
+			"user": {
+				"t": "recreate",
+				"dev": 1,
+				"file": 0.8547892891801894
+			}
+		},
+		{
+			"i": 153,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 0,
+				"name": 2,
+				"size": 743
+			}
+		},
+		{
+			"i": 96,
+			"gapMs": 338,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.31513989088125527,
+				"pos": 0.38120862073265016,
+				"by": "external"
+			}
+		},
+		{
+			"i": 154,
+			"gapMs": 239,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.9642346373293549,
+				"node": 0.9017233375925571,
+				"pos": 0.36450115917250514,
+				"del": false
+			}
+		},
+		{
+			"i": 97,
+			"gapMs": 1302,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.18901392398402095,
+				"pos": 0.5975604145787656,
+				"nl": true
+			}
+		},
+		{
+			"i": 98,
+			"gapMs": 932,
+			"user": {
+				"t": "paste",
+				"dev": 0,
+				"view": 0.9250572191085666,
+				"pos": 0.07562408200465143,
+				"lines": 105
+			}
+		},
+		{
+			"i": 99,
+			"gapMs": 212,
+			"user": {
+				"t": "restoreTrash",
+				"dev": 0,
+				"pick": 0.17076777340844274
+			}
+		},
+		{
+			"i": 100,
+			"gapMs": 1312,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.922039289958775,
+				"pos": 0.20076522044837475,
+				"nl": false
+			}
+		},
+		{
+			"i": 101,
+			"gapMs": 666,
+			"user": {
+				"t": "restoreTrash",
+				"dev": 1,
+				"pick": 0.1698722280561924
+			}
+		},
+		{
+			"i": 102,
+			"gapMs": 168,
+			"user": {
+				"t": "close",
+				"dev": 1,
+				"view": 0.5338687503244728
+			}
+		},
+		{
+			"i": 103,
+			"gapMs": 836,
+			"user": {
+				"t": "close",
+				"dev": 1,
+				"view": 0.24417466879822314
+			}
+		},
+		{
+			"i": 156,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 0,
+				"name": 3,
+				"size": 1246332
+			}
+		},
+		{
+			"i": 104,
+			"gapMs": 1413,
+			"user": {
+				"t": "restoreTrash",
+				"dev": 1,
+				"pick": 0.13157037342898548
+			}
+		},
+		{
+			"i": 157,
+			"gapMs": 156,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 0,
+				"file": 0.06682838895358145,
+				"from": 0.3995026128832251,
+				"to": 0.1440048860386014,
+				"seed": 1991239615
+			}
+		},
+		{
+			"i": 105,
+			"gapMs": 1062,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.491999848280102,
+				"pos": 0.8312985366210341,
+				"nl": false
+			}
+		},
+		{
+			"i": 158,
+			"gapMs": 402,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 1,
+				"file": 0.5764809402171522,
+				"seed": 1067818997,
+				"move": false,
+				"sort": false,
+				"by": "external"
+			}
+		},
+		{
+			"i": 106,
+			"gapMs": 372,
+			"fault": {
+				"t": "socketDrop",
+				"dev": 0,
+				"code": 1001
+			}
+		},
+		{
+			"i": 107,
+			"gapMs": 1429,
+			"user": {
+				"t": "close",
+				"dev": 1,
+				"view": 0.4612826050724834
+			}
+		},
+		{
+			"i": 108,
+			"gapMs": 406,
+			"fault": {
+				"t": "offline",
+				"dev": 0,
+				"durationMs": 17544
+			}
+		},
+		{
+			"i": 109,
+			"gapMs": 724,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.6619657357223332
+			}
+		},
+		{
+			"i": 110,
+			"gapMs": 259,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.5186094951350242,
+				"pos": 0.826351320836693,
+				"nl": false
+			}
+		},
+		{
+			"i": 111,
+			"gapMs": 383,
+			"fault": {
+				"t": "socketDrop",
+				"dev": 0,
+				"code": 1011
+			}
+		},
+		{
+			"i": 112,
+			"gapMs": 839,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.17750247777439654,
+				"pos": 0.8444658382795751,
+				"by": "external"
+			}
+		},
+		{
+			"i": 159,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 1,
+				"file": 0,
+				"key": 0,
+				"del": false
+			}
+		},
+		{
+			"i": 160,
+			"gapMs": 216,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.028307125670835376,
+				"node": 0.6411763245705515,
+				"pos": 0.8636507214978337,
+				"del": false
+			}
+		},
+		{
+			"i": 113,
+			"gapMs": 482,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.7147527469787747,
+				"pos": 0.327145897783339,
+				"nl": false
+			}
+		},
+		{
+			"i": 114,
+			"gapMs": 155,
+			"user": {
+				"t": "rename",
+				"dev": 1,
+				"file": 0.8584396946243942,
+				"name": 0
+			}
+		},
+		{
+			"i": 161,
+			"gapMs": 437,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.6965967924334109,
+				"node": 0.14522423036396503
+			}
+		},
+		{
+			"i": 115,
+			"gapMs": 1317,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.9851837833411992
+			}
+		},
+		{
+			"i": 162,
+			"gapMs": 36,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.6516509773209691,
+				"node": 0.04952170909382403,
+				"front": true
+			}
+		},
+		{
+			"i": 116,
+			"gapMs": 725,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.20961084845475852,
+				"pos": 0.443850765703246,
+				"by": "external"
+			}
+		},
+		{
+			"i": 163,
+			"gapMs": 237,
+			"canvas": {
+				"t": "cProps",
+				"dev": 0,
+				"file": 0.4007325537968427,
+				"node": 0.7099149727728218
+			}
+		},
+		{
+			"i": 117,
+			"gapMs": 1312,
+			"fault": {
+				"t": "ioFail",
+				"dev": 1,
+				"ops": 2
+			}
+		},
+		{
+			"i": 118,
+			"gapMs": 1101,
+			"fault": {
+				"t": "appCrash",
+				"dev": 0,
+				"downMs": 2580
+			}
+		}
+	],
+	"gitSha": "6c987cf12b2df1128cffea76cdd584a367c5fc05",
+	"masterSeed": 949941716,
+	"label": "HOSTILE_FAULTS[9] short d2 s119 tuned races cleanups0.024",
+	"note": "soak master seed 949941716 run #211: an offline attach renamed a0 -> b0 while unsynced left a kept rename; a peer's a0 came to a0 and the stale rename moved the peer's doc onto b0 with the local bytes. Fixed: runner forgets renames off a path the engine wrote (or moved aside) for a doc"
+}
