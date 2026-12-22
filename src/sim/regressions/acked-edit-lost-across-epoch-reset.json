@@ -1,0 +1,170 @@
+{
+	"seed": 2026255280,
+	"config": {
+		"seed": 2026255280,
+		"devices": 3,
+		"crypto": "suite1",
+		"steps": 111,
+		"faults": {
+			"engineCrash": 1.311,
+			"appCrash": 0,
+			"commitCrash": 0.825,
+			"idbWipe": 0,
+			"idbLost": 0,
+			"offline": 0,
+			"ioFail": 0,
+			"background": 1.367,
+			"socketDrop": 0,
+			"relayRestart": 0,
+			"relayDrain": 0,
+			"httpFail": 0.423,
+			"dailyLimit": 0,
+			"epochReset": 0.632,
+			"clockSkew": 0.585,
+			"keyStoreLoss": 2.741,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0.744,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.397,
+		"storms": 0.078
+	},
+	"violations": [
+		{
+			"inv": "tokens",
+			"detail": "lost [C.92] (typed on C at step 92)"
+		}
+	],
+	"minimizedPlan": [
+		{
+			"i": 90,
+			"gapMs": 1409,
+			"fault": {
+				"t": "httpFail",
+				"durationMs": 18373
+			}
+		},
+		{
+			"i": 91,
+			"gapMs": 920,
+			"user": {
+				"t": "open",
+				"dev": 2,
+				"file": 0.003314804984256625
+			}
+		},
+		{
+			"i": 92,
+			"gapMs": 789,
+			"user": {
+				"t": "type",
+				"dev": 2,
+				"view": 0.8751690341159701,
+				"pos": 0.24223048915155232,
+				"nl": true
+			}
+		},
+		{
+			"i": 93,
+			"gapMs": 488,
+			"fault": {
+				"t": "keyStoreLoss",
+				"dev": 2,
+				"downMs": 3602,
+				"rekeyMs": 37752
+			}
+		},
+		{
+			"i": 97,
+			"gapMs": 262,
+			"fault": {
+				"t": "epochReset"
+			}
+		},
+		{
+			"i": 98,
+			"gapMs": 1238,
+			"fault": {
+				"t": "httpFail",
+				"durationMs": 4912
+			}
+		},
+		{
+			"i": 105,
+			"gapMs": 1275,
+			"user": {
+				"t": "create",
+				"dev": 1,
+				"name": 6
+			}
+		},
+		{
+			"i": 106,
+			"gapMs": 361,
+			"user": {
+				"t": "deleteToken",
+				"dev": 1,
+				"view": 0.15329501521773636,
+				"pick": 0.872175978962332
+			}
+		},
+		{
+			"i": 107,
+			"gapMs": 966,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.4130717827938497,
+				"pos": 0.6511438256129622,
+				"nl": true
+			}
+		},
+		{
+			"i": 108,
+			"gapMs": 631,
+			"fault": {
+				"t": "engineCrash",
+				"dev": 0
+			}
+		},
+		{
+			"i": 109,
+			"gapMs": 33,
+			"user": {
+				"t": "diskInsert",
+				"dev": 2,
+				"file": 0.544241942698136,
+				"pos": 0.6940589034929872,
+				"by": "external"
+			}
+		},
+		{
+			"i": 171,
+			"gapMs": 0,
+			"user": {
+				"t": "folderMove",
+				"dev": 2,
+				"folder": 0.6159442602656782,
+				"name": 2
+			}
+		}
+	],
+	"gitSha": "ad0ab3b95a2a1202e41b0229603c0102b737d3f0",
+	"masterSeed": 417967784,
+	"label": "E2EE_FAULTS[8] short d3 s111 suite1 storms0.078",
+	"note": "soak master seed 417967784 run #161 (nightly 2026-12-19): C typed, its app died before the editor's save with the key store lost, and an epoch reset dropped the acked frame before any peer read it; C migrated before any pass wrote the doc and the stranded-edit merge only took docs with pending body. Fixed: mergeStrandedEdits merges every doc whose replica is not known to match its file"
+}

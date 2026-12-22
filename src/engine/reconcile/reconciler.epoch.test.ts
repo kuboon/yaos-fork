@@ -234,6 +234,37 @@ test("epoch migration: own edits only the replica holds, on a stream held for a 
 	assert.deepEqual(w.conflictCopies(), []);
 });
 
+test("epoch migration: own edits the relay acked but no file holds are merged to disk first", async () => {
+	// Soak seed 2026255280: typed, then a key-store loss (the app died before the editor's save) and an epoch reset
+	// that dropped the acked frame before any peer read it. The runtime that came back migrated before any pass wrote
+	// the doc to its file; with nothing pending, the stranded-edit merge passed it over and the edit was lost.
+	const w = new World();
+	const id = w.log.remoteCreate(P("n.md"), "one\ntwo\n");
+	await w.boot();
+	await w.sync();
+	w.log.setBound(id, true);
+	w.log.editorType(id, (t) => t.insert(4, "mine\n"));
+	const h = await w.log.acquireBody(id, "markdown");
+	assert.ok(h);
+	await h.commitEdits(); // sent and acked: nothing pending
+	h.release();
+	w.log.setBound(id, false); // the editor died unsaved
+	assert.equal(w.log.view().docsWithPendingBody.has(id), false);
+	assert.equal(w.vault.text("n.md"), "one\ntwo\n");
+	assert.equal(await w.r.mergeStrandedEdits(), 1);
+	assert.equal(w.vault.text("n.md"), "one\nmine\ntwo\n");
+	assert.deepEqual(w.conflictCopies(), []);
+});
+
+test("epoch migration: a doc whose replica matches its file is not merged", async () => {
+	const w = new World();
+	w.log.remoteCreate(P("n.md"), "one\ntwo\n");
+	await w.boot();
+	await w.sync();
+	assert.equal(await w.r.mergeStrandedEdits(), 0);
+	assert.equal(w.vault.text("n.md"), "one\ntwo\n");
+});
+
 test("epoch migration: own edits only the replica holds, of a note renamed before the app died, are merged into the renamed file", async () => {
 	// Sim relay seed 134: the observed rename died with the app, and the pass after the restart (ns not ready: no
 	// inference) marked the doc's file gone. The stranded-edit merge looked at the synced path only and found no file.
