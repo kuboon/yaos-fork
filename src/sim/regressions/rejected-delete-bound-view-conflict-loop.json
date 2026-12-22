@@ -1,0 +1,474 @@
+{
+	"seed": 975178225,
+	"config": {
+		"seed": 975178225,
+		"devices": 2,
+		"steps": 112,
+		"faults": {
+			"engineCrash": 0,
+			"appCrash": 1.455,
+			"commitCrash": 0,
+			"idbWipe": 0.335,
+			"idbLost": 1.063,
+			"offline": 0,
+			"ioFail": 5.334,
+			"background": 1,
+			"socketDrop": 0,
+			"relayRestart": 0.271,
+			"relayDrain": 0.989,
+			"httpFail": 1.321,
+			"dailyLimit": 0.291,
+			"epochReset": 0,
+			"clockSkew": 0.333,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 1.262,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.162,
+		"storms": 0.02,
+		"cleanups": 0.066,
+		"tuning": {
+			"blobGcGraceMs": 104017
+		}
+	},
+	"violations": [
+		{
+			"inv": "clean",
+			"detail": "no quiescence within 600000ms: relay busy, relay pending 2, B log busy"
+		},
+		{
+			"inv": "convergence",
+			"detail": "import/b0/f44.md differs: A=\"imported 44 [A.170.44]\\nfoxtrot delta hotel 399.\\nhotel foxtrot golf 100.\\necho ...\" B=\"imported 44 [A.134.44]\\n\""
+		},
+		{
+			"inv": "convergence",
+			"detail": "import/b0/f44 (conflict B 2026-01-01 2203 39).md on B, missing on A"
+		},
+		{
+			"inv": "convergence",
+			"detail": "B: body replica of import/b0/f44.md=\"imported 44 [A.170.44]\\nfoxtrot delta hotel 399.\\nhotel foxtrot golf 100.\\necho ...\" disk=\"imported 44 [A.134.44]\\n\""
+		},
+		{
+			"inv": "convergence",
+			"detail": "ns fold bytes differ: oracle=105048:3945a7ae A,B=105183:bf745bc0"
+		},
+		{
+			"inv": "quiet",
+			"detail": "activity after quiescence: 1442,1443,2,646,0,0,0,0,0,290,808,0,47,2,3,0,1467,1,1,0,0,0,0 -> 1502,1503,2,676,0,0,0,0,0,301,838,0,47,2,3,0,1542,1,1,0,0,0,0"
+		}
+	],
+	"minimizedPlan": [
+		{
+			"i": 134,
+			"gapMs": 0,
+			"user": {
+				"t": "importStorm",
+				"dev": 0,
+				"batch": 0,
+				"count": 86,
+				"big": 23
+			}
+		},
+		{
+			"i": 71,
+			"gapMs": 1060,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.29960095859132707,
+				"pos": 0.9100425175856799,
+				"nl": false
+			}
+		},
+		{
+			"i": 150,
+			"gapMs": 309,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 1,
+				"file": 0.8662668387405574,
+				"kind": "file",
+				"seed": 1400349692
+			}
+		},
+		{
+			"i": 72,
+			"gapMs": 666,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.9427258386276662,
+				"pos": 0.7398272347636521,
+				"by": "user"
+			}
+		},
+		{
+			"i": 151,
+			"gapMs": 0,
+			"user": {
+				"t": "massDelete",
+				"dev": 0,
+				"frac": 0.773656129441224,
+				"salt": 484801146
+			}
+		},
+		{
+			"i": 73,
+			"gapMs": 192,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.07937065791338682,
+				"pos": 0.17654356337152421,
+				"nl": true
+			}
+		},
+		{
+			"i": 82,
+			"gapMs": 1040,
+			"fault": {
+				"t": "appCrash",
+				"dev": 0,
+				"downMs": 11936
+			}
+		},
+		{
+			"i": 156,
+			"gapMs": 0,
+			"user": {
+				"t": "cleanUp",
+				"dev": 0
+			}
+		},
+		{
+			"i": 83,
+			"gapMs": 1056,
+			"fault": {
+				"t": "background",
+				"dev": 1,
+				"event": "hidden",
+				"durationMs": 15669
+			}
+		},
+		{
+			"i": 160,
+			"gapMs": 158,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 1,
+				"file": 0.010701721999794245,
+				"from": 0.987928617047146,
+				"to": 0.8371073175221682,
+				"seed": 1921504876
+			}
+		},
+		{
+			"i": 90,
+			"gapMs": 1322,
+			"user": {
+				"t": "deleteToken",
+				"dev": 1,
+				"view": 0.17387198377400637,
+				"pick": 0.7582516127731651
+			}
+		},
+		{
+			"i": 91,
+			"gapMs": 1013,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.6202694040257484
+			}
+		},
+		{
+			"i": 92,
+			"gapMs": 592,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.06204085471108556,
+				"pos": 0.11899980390444398,
+				"by": "user"
+			}
+		},
+		{
+			"i": 93,
+			"gapMs": 794,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.7672128558624536,
+				"pos": 0.5950056740548462,
+				"nl": false
+			}
+		},
+		{
+			"i": 94,
+			"gapMs": 894,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.6188092068769038,
+				"pos": 0.06119472347199917,
+				"by": "user"
+			}
+		},
+		{
+			"i": 161,
+			"gapMs": 0,
+			"user": {
+				"t": "cleanUp",
+				"dev": 0
+			}
+		},
+		{
+			"i": 95,
+			"gapMs": 1247,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.38284180918708444,
+				"pos": 0.07056512823328376,
+				"nl": false
+			}
+		},
+		{
+			"i": 162,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 1,
+				"file": 1,
+				"key": 1,
+				"del": false
+			}
+		},
+		{
+			"i": 97,
+			"gapMs": 991,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 3
+			}
+		},
+		{
+			"i": 98,
+			"gapMs": 968,
+			"fault": {
+				"t": "ioFail",
+				"dev": 1,
+				"ops": 1
+			}
+		},
+		{
+			"i": 165,
+			"gapMs": 405,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 0,
+				"file": 0.9661256587132812,
+				"node": 0.37252632109448314
+			}
+		},
+		{
+			"i": 99,
+			"gapMs": 1446,
+			"fault": {
+				"t": "httpFail",
+				"durationMs": 14583
+			}
+		},
+		{
+			"i": 166,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 0,
+				"file": 3,
+				"key": 0,
+				"del": true
+			}
+		},
+		{
+			"i": 100,
+			"gapMs": 714,
+			"fault": {
+				"t": "relayDrain"
+			}
+		},
+		{
+			"i": 101,
+			"gapMs": 1076,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 2
+			}
+		},
+		{
+			"i": 102,
+			"gapMs": 260,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 1
+			}
+		},
+		{
+			"i": 103,
+			"gapMs": 1195,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.15179275372065604,
+				"pos": 0.24893208965659142,
+				"nl": false
+			}
+		},
+		{
+			"i": 104,
+			"gapMs": 27,
+			"user": {
+				"t": "diskDeleteToken",
+				"dev": 0,
+				"file": 0.9258879125118256,
+				"pick": 0.12480484554544091,
+				"by": "user"
+			}
+		},
+		{
+			"i": 105,
+			"gapMs": 377,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.35664402414113283,
+				"pos": 0.7417488251812756,
+				"by": "user"
+			}
+		},
+		{
+			"i": 167,
+			"gapMs": 293,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.47084454842843115,
+				"node": 0.43069512327201664,
+				"pos": 0.865396136417985,
+				"del": true
+			}
+		},
+		{
+			"i": 106,
+			"gapMs": 678,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.43097118427976966
+			}
+		},
+		{
+			"i": 168,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 0,
+				"file": 2,
+				"key": 0,
+				"del": true
+			}
+		},
+		{
+			"i": 107,
+			"gapMs": 402,
+			"user": {
+				"t": "close",
+				"dev": 0,
+				"view": 0.8628114534076303
+			}
+		},
+		{
+			"i": 108,
+			"gapMs": 930,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.8820551969110966,
+				"pos": 0.5816362395416945,
+				"by": "user"
+			}
+		},
+		{
+			"i": 109,
+			"gapMs": 66,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.9601411591283977,
+				"pos": 0.06026457832194865,
+				"by": "external"
+			}
+		},
+		{
+			"i": 169,
+			"gapMs": 0,
+			"user": {
+				"t": "cleanUp",
+				"dev": 0
+			}
+		},
+		{
+			"i": 110,
+			"gapMs": 610,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.48591733863577247,
+				"pos": 0.9352921254467219,
+				"by": "external"
+			}
+		},
+		{
+			"i": 170,
+			"gapMs": 0,
+			"user": {
+				"t": "importStorm",
+				"dev": 0,
+				"batch": 0,
+				"count": 81,
+				"big": 70
+			}
+		},
+		{
+			"i": 111,
+			"gapMs": 210,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.44400524417869747
+			}
+		}
+	],
+	"gitSha": "ad0ab3b95a2a1202e41b0229603c0102b737d3f0",
+	"masterSeed": 567657408,
+	"label": "BLOB_FAULTS[11] short d2 s112 storms0.02 cleanups0.066",
+	"note": "soak master seed 567657408 run #258 (nightly 2026-12-18): B had an imported note open; it rejected A's mass delete (the record dropped, the file kept) and A re-imported a new doc at the path. The views stayed bound to the deleted doc, the host refused every merge of the new doc into the file, and each pass wrote another conflict copy. Fixed: views of a deleted doc with no synced record re-open by path at a pass end"
+}
