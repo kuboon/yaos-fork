@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { generatePlan, minimizePlan, runSim, type SimConfig, type SimReport, type Step } from "./run";
+import { generatePlan, minimizePlan, mostHealMs, runSim, type SimConfig, type SimReport, type Step } from "./run";
 import { CANVAS_FAULTS, DEFAULT_FAULTS, E2EE_FAULTS } from "./faults";
 import { checkCanvas, checkConvergence, checkNothingDestroyed, checkTokens, orderLoss } from "./invariants";
 import { ABSENT, CANVAS_HOT_OPS, CanvasOracle, suffixedDuplicates, type FieldWrite, type ReorderIntent } from "./canvas";
@@ -508,4 +508,12 @@ test("sim: an epoch reset while the hostile device re-seals drops its stale fram
 		{ i: 351, gapMs: 147, fault: { t: "epochReset" } },
 	]);
 	assert.deepEqual(r.violations.map((v) => `${v.inv}: ${v.detail}`), []);
+});
+
+// Soak seed 508962017: 24222 notes on three devices, one settle checkpoint each at about 23 a second: 220 s into the
+// heal 190 docs were left to retire and 6000 checkpoints stored, and the run was failed as "relay busy" at 1200 s.
+test("sim: the heal of a flooded vault is given the time its settle checkpoints take", () => {
+	assert.equal(mostHealMs(600_000, []), 1_200_000);
+	assert.ok(mostHealMs(600_000, [40, 200]) < 1_220_000, "an ordinary vault's stays about twice the horizon");
+	assert.ok(mostHealMs(600_000, [12_623, 24_222]) > 220_000 + (24_222 * 1_000) / 22);
 });
