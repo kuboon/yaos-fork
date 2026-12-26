@@ -690,6 +690,8 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 				// Settings edits are detected by full passes (the 5-15 min periodic timer): run one everywhere now.
 				kicked = true;
 				stable = 0;
+				// They take their time as well, however late the devices settled (soak seed 508962017: 7 s before the horizon).
+				horizonMs = Math.max(horizonMs, t + 60_000);
 				for (const d of devs) d.vrt?.sched.request({ t: "full" }, true);
 			}
 		}

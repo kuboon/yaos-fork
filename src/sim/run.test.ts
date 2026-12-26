@@ -517,3 +517,10 @@ test("sim: the heal of a flooded vault is given the time its settle checkpoints 
 	assert.ok(mostHealMs(600_000, [40, 200]) < 1_220_000, "an ordinary vault's stays about twice the horizon");
 	assert.ok(mostHealMs(600_000, [12_623, 24_222]) > 220_000 + (24_222 * 1_000) / 22);
 });
+
+// The same seed: the devices settled 7 s before the horizon, and the full pass the run then asks of each (settings edits)
+// had not ended at it.
+test("sim: devices that settle just before the horizon still get their last full pass", async () => {
+	const r = await runSim({ seed: 1, devices: 2, faults: null, healHorizonMs: 3_500 }, [{ i: 0, gapMs: 100, user: { t: "create", dev: 0, name: 1 } }]);
+	assert.deepEqual(r.violations.map((v) => `${v.inv}: ${v.detail}`), []);
+});
