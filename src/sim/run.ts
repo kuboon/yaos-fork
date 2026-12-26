@@ -397,6 +397,17 @@ function checkpointStats(devs: readonly SimDevice[], net: SimNet): CheckpointSta
 	};
 }
 
+/** A note's settle checkpoint: they go one at a time, about 45 ms each on the sim clock. */
+const SETTLE_CHECKPOINT_MS = 60;
+
+/**
+ * The longest a heal whose backlog still moves may take: twice its horizon, and the settle checkpoints of the largest
+ * vault (soak seed 508962017: 24000 notes need 1300 s).
+ */
+export function mostHealMs(horizonMs: number, vaultSizes: readonly number[]): number {
+	return 2 * horizonMs + SETTLE_CHECKPOINT_MS * Math.max(0, ...vaultSizes);
+}
+
 const NAMES = ["A", "B", "C", "D", "E"];
 
 /** Attachments (through the net's blob store, <= 8 MiB) and settings sync on. */
@@ -655,17 +666,17 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 		const print = () => `${activity(devs, net)}|${devs.map((d) => `${d.vault.contentGen}#${settingsPrint(d)}`).join("|")}`;
 		// A lost live message shows only at the device's idle head check, up to ten minutes after its last message, and
 		// what that brings still has to be applied (soak seed 1486381950: the check came 0.4 s before the horizon): a
-		// check still to come moves the horizon along, to twice its length at most.
+		// check still to come moves the horizon along, up to mostHealMs.
 		// So does a backlog that is going down: a flood leaves thousands of files for a slow device to write, then each
 		// doc's settle checkpoint, one at a time (soak seeds 1334528494, 1170904497: done at 900 s and 750 s). What never
-		// settles changes for ever too, and is still a failure at twice the horizon.
+		// settles changes for ever too, and is still a failure at mostHealMs.
 		let horizonMs = c.healHorizonMs;
 		let backlog = "";
 		for (let t = 0; t < horizonMs && stable < 5; t += 1_000) {
 			// The users wait for the next day (soak seed 699884031: 30 stores in one, by clones and wipes).
 			if (devs.some(waitsForNextDay)) await clock.advance(DAY_MS - (clock.now() % DAY_MS) + 1_000);
-			const left = `${last}|${net.relay.checkpointsStored()}`;
-			if (left !== backlog || devs.some((d) => headCheckPending(d, net))) horizonMs = Math.min(2 * c.healHorizonMs, Math.max(horizonMs, t + 60_000));
+			const left = `${last}|${net.relay.httpAnswered}`;
+			if (left !== backlog || devs.some((d) => headCheckPending(d, net))) horizonMs = Math.min(mostHealMs(c.healHorizonMs, devs.map((d) => d.vault.snapshot().size)), Math.max(horizonMs, t + 60_000));
 			backlog = left;
 			await clock.advance(1_000);
 			brakeUser.poll();
@@ -679,6 +690,8 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 				// Settings edits are detected by full passes (the 5-15 min periodic timer): run one everywhere now.
 				kicked = true;
 				stable = 0;
+				// They take their time as well, however late the devices settled (soak seed 508962017: 7 s before the horizon).
+				horizonMs = Math.max(horizonMs, t + 60_000);
 				for (const d of devs) d.vrt?.sched.request({ t: "full" }, true);
 			}
 		}

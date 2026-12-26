@@ -478,6 +478,28 @@ test("relay epoch reset (§c.12): both devices migrate, re-upload, and keep sync
 	for (const d of devs) assert.deepEqual((await d.storage.listDatabases()).filter((n) => n.startsWith("yaos3:")).map((n) => n.split(":")[2]), ["sim-epoch-2"], `${d.name}: only the new epoch's store`);
 });
 
+// Soak seed 1999663448: past 20000 vault events the engine dropped the listing it hands the next runtime. After an epoch
+// reset the new runtime then had no file and planned nothing until the host's next periodic scan.
+test("epoch reset after more vault events than the engine keeps: the new runtime still has every file", async () => {
+	const { clock, net, devs } = world();
+	const [a, b] = pair(devs);
+	a.vault.userWrite("x.md", "one\n");
+	a.vault.userWrite("gone.md", "deleted later\n");
+	await boot(clock, devs);
+	await clock.advance(5_000);
+	a.vault.userDelete("gone.md");
+	for (let i = 0; i <= 20_000; i++) a.vault.userWrite("log.md", `${i}\n`);
+	await clock.advance(5_000);
+
+	net.relay.resetEpoch("sim-epoch-2" as VaultEpoch);
+	await clock.advance(20_000);
+	b.vault.userWrite("w.md", "after\n");
+	await clock.advance(10_000);
+	const want = [["log.md", "20000\n"], ["w.md", "after\n"], ["x.md", "one\n"]];
+	for (const d of [a, b]) assert.deepEqual([...d.vault.snapshot().entries()].sort(), want, `${d.name}`);
+	assert.equal(a.vrt!.rec.ctx.localComplete, true);
+});
+
 test("epoch reset with local snapshots on: the new epoch's store (a new device) lists the migration's snapshot", async () => {
 	// The "epoch" snapshot is taken by the old store, in its dir; the new store takes the old dir's local snapshots over
 	// (identity-per-store §5.2 step 6) and removes the old dir's files once its own mirrors are written.

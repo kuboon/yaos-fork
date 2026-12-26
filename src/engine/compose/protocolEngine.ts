@@ -27,6 +27,7 @@ import { pathKey } from "../../core/paths/pathKey";
 import type { EnginePorts } from "../../ports";
 import type { BlobPort } from "../../ports/blob";
 import { findKnownEpoch, storeDbs, storedKeyringRecords } from "./knownEpoch";
+import { foldEvents } from "./listing";
 import { keepRenames, markMissing } from "./offlineFiles";
 import { deleteLegacyDbs, deleteStoreDbs, IdentityRefused, needsRepair, readStoreIdentity, registerPending, resolveStoreIdentity, type ResolveDeps, type ResolvedIdentity } from "./storeIdentity";
 import type { IdentityPort, RegisterRefusal, StoreCredentials } from "../../ports/identity";
@@ -688,10 +689,14 @@ export class ComposedEngine {
 		this.eventsSince.push(...events);
 		if (!seen) for (const e of events) if (e.t === "rename") this.unobserved.add(e);
 		if (this.eventsSince.length > MAX_REPLAY_EVENTS) {
-			// Too much churn to replay: forget the listing; the host's next full scan refreshes it.
-			this.listing = null;
-			this.eventsSince = [];
-			this.unobserved.clear();
+			// Too many to keep: into the listing, up to a rename no runtime has observed yet (replayInto). The listing itself
+			// must stay: without one, a runtime started now (an epoch reset) had no file and did nothing until the host's
+			// next periodic scan, minutes to an hour away (soak seed 1999663448).
+			const first = this.eventsSince.findIndex((e) => e.t === "rename" && this.unobserved.has(e));
+			const old = first < 0 ? this.eventsSince : this.eventsSince.slice(0, first);
+			if (old.length === 0) return;
+			this.eventsSince = first < 0 ? [] : this.eventsSince.slice(first);
+			this.listing = foldEvents(this.listing, old);
 		}
 	}
 
@@ -714,12 +719,7 @@ export class ComposedEngine {
 		this.missingTimer = ports.clock.setTimer(MISSING_SETTLE_MS, () => {
 			this.missingTimer = null;
 			if (this.rt || this.starting || this.disposed || !this.listing) return;
-			const present = new Set(this.listing.map((o) => pathKey(o.stat.path)));
-			for (const e of this.eventsSince) {
-				if (e.t === "rename") present.delete(pathKey(e.from));
-				if (e.t === "delete") present.delete(pathKey(e.path));
-				else present.add(pathKey(e.t === "rename" ? e.to : e.path));
-			}
+			const present = new Set(foldEvents(this.listing, this.eventsSince).map((o) => pathKey(o.stat.path)));
 			this.keeping = this.keeping.then(async () => {
 				const n = await markMissing(ports.storage, config.vaultId, config.installKey, present);
 				if (n > 0) this.log(`${n} synced file(s) gone while no runtime runs`);

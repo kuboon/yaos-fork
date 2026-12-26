@@ -97,6 +97,8 @@ export class SimRelay implements RelayPort {
 	private httpFailure = false;
 	private readDelay: ((deviceId: DeviceId, streams: readonly StreamName[]) => number) | null = null;
 	private httpInFlight = 0;
+	/** HTTP requests answered since the relay started (checkpoint puts of every outcome, reads). */
+	httpAnswered = 0;
 	private connectsInFlight = 0;
 	private tracked: SimRelaySession[] = [];
 	private readonly all = new Map<number, SimRelaySession>();
@@ -211,6 +213,7 @@ export class SimRelay implements RelayPort {
 				}
 				this.clock.setTimer(session.delay(session.link.httpMs) + extraMs, () => {
 					this.httpInFlight--;
+					this.httpAnswered++;
 					if (outcome.ok) resolve(outcome.value);
 					else reject(outcome.error);
 				});
@@ -288,11 +291,6 @@ export class SimRelay implements RelayPort {
 		const k = res.t === "refused" ? res.reason : res.t;
 		by[k] = (by[k] ?? 0) + 1;
 		return res;
-	}
-
-	/** Checkpoints stored since the relay started (every stream class). */
-	checkpointsStored(): number {
-		return Object.values(this.ckpt.put).reduce((n, by) => n + (by?.ok ?? 0), 0);
 	}
 
 	private checkpointPutInner(session: SimRelaySession, stream: StreamName, coversSeq: Seq, expected: Seq, bytes: Uint8Array): PutCheckpointResult {
