@@ -10,6 +10,7 @@ import type { ContentHash, DiskFingerprint, DocId, PathKey, Seq, VaultPath } fro
 import { createWebClock } from "../adapters/webClock";
 import { createWebHash } from "../adapters/webHash";
 import { VirtualClock } from "../../sim/clock";
+import { simHashPort } from "../../sim/hash";
 import { MemStoragePort } from "../../sim/storage";
 import { encodeOutboxMirror, UNTRUSTED_CONTENT_HASH, type MirrorIdentity } from "../runtime/mirrors";
 import { MemSideFiles } from "../runtime/testHarness";
@@ -190,8 +191,9 @@ test("synced mirror: a small vault's mirror follows a change at once, a large on
 	// written took the file back to that content, which read as no change, and recovery wrote it back.
 	assert.equal(syncedMirrorDelay(300), 300);
 	assert.equal(syncedMirrorDelay(1e6), SYNCED_MIRROR_DEBOUNCE_MS);
+	// Not WebCrypto: its digest ends on a real thread, which the virtual clock does not wait for.
 	const clock = new VirtualClock();
-	const w = new SyncedMirrorWriter({ side: new MemSideFiles(), hash: createWebHash(), clock, identity: () => ({ vaultId: "v", vaultEpoch: "e", deviceId: "dev" }) as MirrorIdentity, entries: () => [rec], nsCoversSeq: () => 2 as Seq });
+	const w = new SyncedMirrorWriter({ side: new MemSideFiles(), hash: simHashPort(), clock, identity: () => ({ vaultId: "v", vaultEpoch: "e", deviceId: "dev" }) as MirrorIdentity, entries: () => [rec], nsCoversSeq: () => 2 as Seq });
 	w.markDirty();
 	await clock.advance(200);
 	assert.equal(w.stats.writes, 1);
