@@ -675,7 +675,7 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 		for (let t = 0; t < horizonMs && stable < 5; t += 1_000) {
 			// The users wait for the next day (soak seed 699884031: 30 stores in one, by clones and wipes).
 			if (devs.some(waitsForNextDay)) await clock.advance(DAY_MS - (clock.now() % DAY_MS) + 1_000);
-			const left = `${last}|${net.relay.checkpointsStored()}`;
+			const left = `${last}|${net.relay.httpAnswered}`;
 			if (left !== backlog || devs.some((d) => headCheckPending(d, net))) horizonMs = Math.min(mostHealMs(c.healHorizonMs, devs.map((d) => d.vault.snapshot().size)), Math.max(horizonMs, t + 60_000));
 			backlog = left;
 			await clock.advance(1_000);
