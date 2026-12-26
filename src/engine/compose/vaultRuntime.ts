@@ -28,7 +28,7 @@ import type { DiagnosticsEvent, StatusSnapshot } from "../../protocol/status";
 import type { LifecycleEvent } from "../../ports/platform";
 import { BlobQueue } from "../blobs/blobQueue";
 import { Reconciler, type PassReport } from "../reconcile/reconciler";
-import type { OwnFoldEvent } from "../reconcile/deps";
+import type { OwnFoldEvent, RemoteView } from "../reconcile/deps";
 import type { ReconcileSettings } from "../reconcile/context";
 import type { DiskSchema } from "../reconcile/store";
 import { LogEngine } from "../runtime/engine";
@@ -663,9 +663,23 @@ export class VaultRuntime {
 		const bound = this.engine.bound;
 		const seen = new Map<DocId, string>();
 		let owners: Set<PathKey> | null = null;
+		let view: RemoteView | null = null;
 		for (const b of [...bound.byId.values()]) {
 			const s = this.rec.ctx.synced(b.docId);
-			if (!s || s.fileGone) continue;
+			if (!s) {
+				// A deleted doc this device no longer tracks (a rejected remote delete dropped its record: the file is
+				// kept as a new doc): nothing will ever write its views' file, and the merge of whatever doc takes the
+				// file is refused there while they stay bound, a conflict copy each pass (soak seed 975178225).
+				view ??= this.port.view();
+				const r = view.remote.get(b.docId);
+				if (passEnd && (!r || r.state === "deleted") && !view.docsWithPendingBody.has(b.docId) && !view.restoreDuty.has(b.docId)) {
+					this.diag(`bound doc ${b.docId}: deleted and untracked: re-opening its views on ${b.path}`);
+					this.retarget(b.docId, null);
+					this.sched.request({ t: "docs", docIds: [b.docId], pathKeys: [pathKey(b.path)] });
+				}
+				continue;
+			}
+			if (s.fileGone) continue;
 			const viewKey = pathKey(b.path);
 			// Native renames move the TFile before the synced record advances. After publication,
 			// reconciliation can consume the observed rename while the bound doc still keeps its

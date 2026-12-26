@@ -55,3 +55,33 @@ test("stray detection follows observed rename ancestry before the synced record 
 	detect.call(runtime, true);
 	assert.deepEqual(calls, [["doc", null, true]]);
 });
+
+test("views of a deleted doc this device no longer tracks re-open by path at a pass end", async () => {
+	// Soak seed 975178225: a rejected mass remote delete dropped the open note's record (the file kept, a new doc);
+	// a peer's new doc took the path. The views stayed bound to the dead doc, so the host refused every merge of the
+	// new doc into the file and each pass wrote another conflict copy.
+	const { VaultRuntime } = await import("./vaultRuntime");
+	const remote = new Map([["dead", { docId: "dead", path: "n.md", pathKey: "n.md", state: "deleted", body: null }]]);
+	const pending = new Set<string>();
+	const calls: unknown[] = [];
+	const runtime = {
+		port: { view: () => ({ remote, remoteByPathKey: new Map(), docsWithPendingBody: pending, restoreDuty: new Set() }) },
+		engine: { bound: { byId: new Map([["dead", { docId: "dead", path: "n.md" }]]) } },
+		rec: { ctx: { synced: () => undefined, store: { synced: new Map() }, renames: [], local: new Map(), pk: (p: string) => p } },
+		strayViews: new Map(), diag: () => {}, retarget: (...args: unknown[]) => calls.push(args),
+		sched: { request: () => {} },
+	};
+	const detect = Reflect.get(VaultRuntime.prototype, "retargetStrayViews") as (this: typeof runtime, passEnd: boolean) => void;
+	detect.call(runtime, false);
+	assert.deepEqual(calls, [], "only at a pass end");
+	pending.add("dead");
+	detect.call(runtime, true);
+	assert.deepEqual(calls, [], "own edits not sent yet: the doc keeps its restore duty");
+	pending.clear();
+	remote.set("dead", { docId: "dead", path: "n.md", pathKey: "n.md", state: "live", body: null });
+	detect.call(runtime, true);
+	assert.deepEqual(calls, [], "a live doc's views wait for its record");
+	remote.set("dead", { docId: "dead", path: "n.md", pathKey: "n.md", state: "deleted", body: null });
+	detect.call(runtime, true);
+	assert.deepEqual(calls, [["dead", null]]);
+});

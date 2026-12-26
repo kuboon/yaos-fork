@@ -260,8 +260,11 @@ export class Reconciler {
 	 * the doc for a body read (`body-not-caught-up`: a skipped row left the stream stale, then the device went
 	 * offline). The old epoch's stream can never be read now, so that wait cannot end: merge every doc with own
 	 * pending body records into its file against the replica as it is (the last state of the old epoch this device
-	 * will see), as the caught-up pass would have. The new epoch then re-derives the edits from the disk. Returns the
-	 * merges that ran ok.
+	 * will see), as the caught-up pass would have. The new epoch then re-derives the edits from the disk.
+	 * Sent is not enough either: the relay acked the edit, the reset dropped it before any peer read it, and the
+	 * editor's buffer died before its save (soak seed 2026255280: typed, a key-store loss, a reset; the runtime that
+	 * came back key-missing migrated before any pass wrote the doc). So every doc goes to its file unless its
+	 * replica is known to match it (textHash, file and synced record alike). Returns the merges that ran ok.
 	 *
 	 * The doc's file is where the planner would find it: at its synced path, or where the user moved it. A rename the
 	 * old epoch never published is lost from memory with an app crash, and the pass after the restart, with ns not
@@ -271,6 +274,7 @@ export class Reconciler {
 	 */
 	async mergeStrandedEdits(): Promise<number> {
 		const { ctx } = this;
+		await ctx.log.warmTextHashes();
 		const view = ctx.log.view();
 		const synced = [...ctx.store.synced.values()];
 		const tracked = new Set<PathKey>();
@@ -286,15 +290,16 @@ export class Reconciler {
 		for (const s of synced) if (s.fileGone && s.renamedTo) renames.push({ from: s.path, to: s.renamedTo.to, atMs: s.renamedTo.atMs });
 		const moved = new Map(inferRenames(missing, fresh, renames, ctx.localComplete, ctx.pk).map((rn) => [rn.docId, rn.to]));
 		const ops: PlannerOp[] = [];
-		for (const docId of view.docsWithPendingBody) {
-			const s = ctx.store.synced.get(docId);
+		for (const s of synced) {
+			const docId = s.docId;
 			const r = view.remote.get(docId);
 			// A merged alias's own frames are kept (nsRuntime.reconcileHeld) and its replica is its own: the same merge.
-			if (!s || s.kind === "blob" || !r || (r.state !== "live" && r.state !== "merged") || !r.body || r.body.frozen) continue;
+			if (s.kind === "blob" || !r || (r.state !== "live" && r.state !== "merged") || !r.body || r.body.frozen) continue;
 			// The planner's body-empty guard: a create's frames not here yet would merge as a deletion.
 			if (!r.body.hasContent && r.createHash !== EMPTY_CONTENT_HASH && s.contentHash !== EMPTY_CONTENT_HASH) continue;
 			const l = (s.fileGone ? undefined : ctx.local.get(s.pathKey)) ?? moved.get(docId);
 			if (!l || l.excluded) continue;
+			if (!view.docsWithPendingBody.has(docId) && l.hash === s.contentHash && view.textHash.get(docId) === s.contentHash) continue;
 			ops.push({ op: "reconcileContent", docId, path: l.path, kind: s.kind, hasBase: s.hasBase });
 		}
 		if (ops.length === 0) return 0;
