@@ -273,6 +273,7 @@ export class SessionLoop {
 			case "resendUnreceipted":
 				if (ev.headSeq > cur.headSeqSeen) cur.headSeqSeen = ev.headSeq;
 				c.diag("stream-resend", { headSeq: ev.headSeq });
+				c.keyring.onResend();
 				c.sender.onResend();
 				return;
 			case "backpressure":

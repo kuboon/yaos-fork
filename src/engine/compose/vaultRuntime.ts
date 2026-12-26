@@ -66,7 +66,7 @@ export interface RuntimeOwner {
 	/** The keyring main stored (null before init). */
 	readonly keyring: HostKeyring | null;
 	readonly bound: BoundDocs;
-	readonly boundDisk: Pick<BoundDisk, "checkSaved" | "pendingConflictCopies" | "opaqueReady">;
+	readonly boundDisk: Pick<BoundDisk, "checkSaved" | "opaqueReady">;
 	onEpochChanged(epoch: VaultEpoch | null): void;
 	onStorageLost(): void;
 	/** The server refused this store (phase revoked: retired or removed): replace it if the grant still holds. */
@@ -334,6 +334,9 @@ export class VaultRuntime {
 				const b = o.engine.bound.get(docId);
 				return b !== undefined && (text === b.diskText || b.candidates.includes(text));
 			},
+			// Until the rename's vault event came, a pass end read the doc's own views as another file's and re-opened them
+			// as strays: an edit they had not pushed was refused, then reloaded away (sweep seed 216001613).
+			onDiskRenamed: (fromKey, to) => o.engine.bound.followRename(fromKey, to, pathKey),
 			boundReady: (docId) => o.engine.bound.isReady(docId) && o.engine.boundDisk.opaqueReady(docId),
 			takeOwnFold: () => this.takeOwnFold(),
 			stopping: () => this.stopped,

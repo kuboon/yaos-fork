@@ -13,6 +13,10 @@ by hand with `npm run sim:replay -- src/sim/regressions/slow/<file>.json`.
 | File | Replay |
 | --- | --- |
 | `flood-retire-backlog-past-heal-horizon.json` | ~150 s (5 devices, FLOOD_FAULTS small-cap, 256 steps) |
+| `registration-limit-next-day.json` | ~20 s (5 devices, CLONE_FAULTS, 359 steps) |
+| `canvas-delete-while-gate-shut.json` | ~15 s (4 devices, HOSTILE_FAULTS suite 1, 292 steps) |
+| `hostile-canvas-races-suite1.json` | ~11 s (2 devices, HOSTILE_FAULTS suite 1, 375 steps) |
+| `canvas-rerank-equal-ranks-suite1.json` | ~11 s (2 devices, E2EE_FAULTS suite 1, 365 steps) |
 
 ## Promoting a failure
 

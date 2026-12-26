@@ -9,13 +9,14 @@ import { test } from "node:test";
 import type { ContentHash, DiskFingerprint, DocId, PathKey, Seq, VaultPath } from "../../core/types";
 import { createWebClock } from "../adapters/webClock";
 import { createWebHash } from "../adapters/webHash";
+import { VirtualClock } from "../../sim/clock";
 import { MemStoragePort } from "../../sim/storage";
 import { encodeOutboxMirror, UNTRUSTED_CONTENT_HASH, type MirrorIdentity } from "../runtime/mirrors";
 import { MemSideFiles } from "../runtime/testHarness";
 import type { DiskSchema } from "../reconcile/store";
 import { DB_SCHEMA_VERSION, STORE, STORE_SPECS, type SyncedRecord } from "../store/schema";
 import { HeldTextMirror } from "./heldMirror";
-import { importSyncedMirror, SyncedMirrorWriter } from "./syncedMirror";
+import { importSyncedMirror, SYNCED_MIRROR_DEBOUNCE_MS, syncedMirrorDelay, SyncedMirrorWriter } from "./syncedMirror";
 
 const rec: SyncedRecord = {
 	docId: "ovKII8dvM_BlX4o2D6nFKw" as DocId, path: "a.md" as VaultPath, pathKey: "a.md" as PathKey, kind: "markdown", contentHash: "ab".repeat(32) as ContentHash,
@@ -182,4 +183,16 @@ test("recovery: the previous epoch's unpublished renames ride the mirror and com
 		db.close();
 		assert.deepEqual(meta.filter((m) => m.key.startsWith("pathMove:")), [{ key: "pathMove:c/c3.canvas", ...moves[0] }], `${entries.length} entries`);
 	}
+});
+
+test("synced mirror: a small vault's mirror follows a change at once, a large one's after at most the debounce (soak seed 391538539)", async () => {
+	// The mirror still held the content from before a sync's write when the store was lost: deleting what the sync had
+	// written took the file back to that content, which read as no change, and recovery wrote it back.
+	assert.equal(syncedMirrorDelay(300), 300);
+	assert.equal(syncedMirrorDelay(1e6), SYNCED_MIRROR_DEBOUNCE_MS);
+	const clock = new VirtualClock();
+	const w = new SyncedMirrorWriter({ side: new MemSideFiles(), hash: createWebHash(), clock, identity: () => ({ vaultId: "v", vaultEpoch: "e", deviceId: "dev" }) as MirrorIdentity, entries: () => [rec], nsCoversSeq: () => 2 as Seq });
+	w.markDirty();
+	await clock.advance(200);
+	assert.equal(w.stats.writes, 1);
 });

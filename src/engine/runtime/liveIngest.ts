@@ -188,6 +188,13 @@ export class LiveIngest {
 			// Reading only `k` (§12.4): every other row is left stale, as one whose payload the overflow dropped.
 			const payload = onlyK && streamClass(f.stream) !== "keyring" ? null : f.payload;
 			const item = await classifyRow(c.deps, { stream: f.stream, seq: f.seq, deviceId: f.deviceId, clientFrameId: f.clientFrameId, payload });
+			// Delivered again after it was accounted (cursor past it), and its stream has no record any more: the stream was
+			// dropped since (a pruned doc, body/retire.ts). The row must not make the record anew, one row long and behind
+			// the relay (soak seed 1938762584).
+			if (f.seq <= c.repo.cursor.vaultSeq && item.t !== "receipt" && !c.repo.stream(f.stream)) {
+				items.push({ t: "account", seq: f.seq, settleAdoptable: "settleAdoptable" in item ? item.settleAdoptable : null });
+				continue;
+			}
 			if (item.t === "stale") staleStreams.add(f.stream);
 			items.push(item.t === "stale" && f.deviceId !== c.self ? { ...item, foreign: true } : item);
 		}

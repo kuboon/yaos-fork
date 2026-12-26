@@ -19,6 +19,7 @@
  * unobserved then reads as a delete + a create (the user's removals in the doc may come back, never a lost text).
  */
 
+import * as Y from "yjs";
 import type { ContentHash, DocId, LocalEntry, SyncedEntry } from "../../core/types";
 import { HELD_TEXT_MAX_BYTES, HELD_TEXT_MAX_CHARS } from "../../core/limits";
 import { utf8ByteLength, utf8Decode, utf8Encode } from "../../core/codec/lib0";
@@ -33,7 +34,7 @@ import { MAX_CAS_ATTEMPTS, writeConflictCopy, type ReconcileOp } from "./content
 import type { BodyHandle } from "./deps";
 import type { Env, JobOutcome } from "./diskJobs";
 import { MAX_TEXT_FILE_BYTES, textContentHash } from "./localState";
-import { hashBase, makeBase } from "./store";
+import { hashCanvasBase, makeBase } from "./store";
 
 export interface HeldTexts {
 	readonly text: string;
@@ -160,18 +161,20 @@ async function publishCanvas(env: Env, op: ReconcileOp, h: BodyHandle, s: Synced
 	}
 	let out: CanvasMergeOutput | null = null;
 	let v0 = h.version();
+	let seen = Y.encodeStateVector(h.doc);
 	for (let attempt = 0; ; attempt++) {
 		if (attempt >= MAX_CAS_ATTEMPTS) return "fail";
 		const crdt = projectCanvasBytes(h.doc);
 		if (!crdt.ok) return "fail";
 		const token = canvasToMergeText(crdt.ranked);
 		await ctx.deps.clock.yieldNow();
-		const m = mergeCanvasSides({ base: baseSeenBy(base0, h.doc), disk: disk.data, crdt, limits: ctx.mergeLimits });
+		const m = mergeCanvasSides({ base: baseSeenBy(base0, h.doc, null), disk: disk.data, crdt, limits: ctx.mergeLimits });
 		const now = readCanvas(h.doc); // CAS on the visible CRDT merge text, as canvasJob
 		if (!now.ok || canvasToMergeText(visibleCanvas(now.ranked)) !== token) continue;
 		h.assertWritable();
 		applyCanvas(h.doc, h.mergeOrigin, m.target);
 		v0 = h.version();
+		seen = Y.encodeStateVector(h.doc);
 		out = m;
 		break;
 	}
@@ -186,7 +189,7 @@ async function publishCanvas(env: Env, op: ReconcileOp, h: BodyHandle, s: Synced
 		local.push(cc.local);
 	}
 	const synced = (await projectionHash(port, out.projection)) === hash;
-	const baseRec = await hashBase(port, op.docId, canvasToMergeText(out.diskRanked));
+	const baseRec = await hashCanvasBase(port, op.docId, canvasToMergeText(out.diskRanked), seen);
 	const entry = ctx.record({
 		...released(s), contentHash: hash, bodyVersion: synced ? { remoteSeq: v0.remoteSeq, localOrder: v1.localOrder } : null, hasBase: baseRec !== null,
 	});

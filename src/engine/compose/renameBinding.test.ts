@@ -85,3 +85,53 @@ test("views of a deleted doc this device no longer tracks re-open by path at a p
 	detect.call(runtime, true);
 	assert.deepEqual(calls, [["dead", null]]);
 });
+
+test("the engine hears of the renames so far before a view's openDoc: its path may be one a batched rename freed (sweep seed 413589178)", async () => {
+	const clock = new VirtualClock();
+	clock.onError = (error) => { throw error; };
+	const a = new SimDevice({ name: "A", clock, net: new SimNet(clock) });
+	a.vault.userWrite("n0.md", "zero\n");
+	a.vault.userWrite("n5.md", "five\n");
+	void a.start();
+	await clock.advance(5_000);
+	const view = a.workspace.openFile("n0.md");
+	assert.ok(view);
+	await clock.advance(1_000);
+	const { engine } = a.runtime;
+	const sent: string[] = [];
+	const post = engine.post.bind(engine);
+	const request = engine.request.bind(engine);
+	engine.post = (m, ...rest) => {
+		if (m.t === "vaultEvents") sent.push(...m.events.flatMap((e) => (e.t === "rename" ? [`${e.from}>${e.to}`] : [])));
+		return post(m, ...rest);
+	};
+	engine.request = (m, ...rest) => {
+		if (m.t === "openDoc") sent.push(`open ${m.path}`);
+		return request(m, ...rest);
+	};
+	assert.ok(a.vault.userRename("n5.md", "n2.md"));
+	await clock.advance(34); // delivered to the host, still in its batch
+	assert.ok(a.vault.userRename("n0.md", "n5.md"));
+	await clock.advance(20_000);
+	assert.deepEqual(sent.slice(0, 2), ["n5.md>n2.md", "open n5.md"]);
+	assert.deepEqual([view.path, view.getText(), a.vault.textOf("n2.md")], ["n5.md", "zero\n", "five\n"]);
+	a.crashApp();
+});
+
+test("the engine's own rename moves the bound doc's path at once, before its vault event (sweep seed 216001613)", async () => {
+	const { World } = await import("../reconcile/testkit/world");
+	const w = new World();
+	w.vault.userWrite("a.md", "one");
+	await w.boot();
+	await w.sync();
+	const moved: string[] = [];
+	Object.assign(w.r.ctx.deps, { onDiskRenamed: (from: string, to: string) => moved.push(`${from}>${to}`) });
+	const { ctx } = w.r;
+	const rd = await ctx.read("a.md" as never, 1_000);
+	assert.ok(rd.ok);
+	const rename = (from: string, to: string) => ctx.exec({ t: "rename", area: "vault", from, to, precondition: { t: "any" }, docId: null, purpose: "remote-move" } as never);
+	await rename("missing.md", "x.md");
+	assert.deepEqual(moved, [], "a refused rename moved nothing");
+	await rename("a.md", "b.md");
+	assert.deepEqual(moved, ["a.md>b.md"]);
+});

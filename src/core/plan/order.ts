@@ -102,9 +102,10 @@ export function sortRenames(renames: readonly DiskRename[], pathKey: PathKeyFn):
 	return out;
 }
 
-export function orderOps(ops: readonly PlannerOp[], pathKey: PathKeyFn): PlannerOp[] {
-	const indexed = ops.map((op, i) => ({ op, i, r: rank(op) }));
-	indexed.sort((a, b) => a.r - b.r || a.i - b.i);
+/** `renameRank`: an nsRename onto a path another nsRename of the plan frees has a higher rank (default 0): the fold suffixes a rename onto a taken path. */
+export function orderOps(ops: readonly PlannerOp[], pathKey: PathKeyFn, renameRank: ReadonlyMap<DocId, number> = new Map()): PlannerOp[] {
+	const indexed = ops.map((op, i) => ({ op, i, r: rank(op), n: op.op === "nsRename" ? renameRank.get(op.docId) ?? 0 : 0 }));
+	indexed.sort((a, b) => a.r - b.r || a.n - b.n || a.i - b.i);
 	const renames = indexed.filter((x) => x.op.op === "diskRename").map((x) => x.op as DiskRename);
 	const sortedRenames = sortRenames(renames, pathKey);
 	const out: PlannerOp[] = [];

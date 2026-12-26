@@ -22,6 +22,7 @@
  * reformatted file is not a change.
  */
 
+import * as Y from "yjs";
 import type { DiskFingerprint, DocId, LocalEntry, PlannerOp, SyncedEntry, VaultPath } from "../../core/types";
 import { exactFingerprint } from "../../core/hash/markdownLf";
 import { canvasLogicalHash, canvasToMergeText, type CanvasRanked } from "../../core/hash/canvasCanonical";
@@ -37,7 +38,7 @@ import { heldTextsFit, keepHeld } from "./heldJob";
 import { KeyMissingError } from "../keyring/writeGate";
 import { utf8Decode } from "../../core/codec/lib0";
 import { applyOldDeletes } from "./oldDeletes";
-import { hashBase } from "./store";
+import { hashCanvasBase } from "./store";
 
 function invalid(env: Env, docId: DocId, path: VaultPath, reason: string, onceKey: string): JobOutcome {
 	env.ctx.notice("warn", "canvas-invalid", `canvas not synced (${reason}): ${path}`, `canvas-invalid:${docId}:${onceKey}`);
@@ -66,8 +67,8 @@ export async function mergeCanvas(env: Env, op: ReconcileOp, h: BodyHandle): Pro
 	if (!disk.ok) return invalid(env, docId, op.path, `disk: ${disk.reason}`, F);
 	const diskHash = await canvasLogicalHash(port, disk.data);
 	const s = ctx.synced(docId);
-	const baseText = !op.pathBase && op.hasBase && !op.noBase && s?.hasBase ? await ctx.store.loadBase(docId) : null;
-	const storedBase = baseText === null ? null : parseMergeText(baseText);
+	const baseRec = !op.pathBase && op.hasBase && !op.noBase && s?.hasBase ? await ctx.store.loadCanvasBase(docId) : null;
+	const storedBase = baseRec === null ? null : parseMergeText(baseRec.text);
 	// §c.12: the old epoch's base at the path (its merge text), trusted while every record line of it is still in the
 	// new epoch's merge text (contentSteps.trustedEpochBase), as for markdown.
 	const epochBase = epochBaseOf(env, op, s);
@@ -76,6 +77,7 @@ export async function mergeCanvas(env: Env, op: ReconcileOp, h: BodyHandle): Pro
 	let out: CanvasMergeOutput | null = null;
 	let outHash = diskHash; // out.projection's logical hash
 	let v0 = h.version();
+	let seen = Y.encodeStateVector(h.doc);
 	let triedBase: CanvasRanked | null = null;
 	let v1: Awaited<ReturnType<BodyHandle["commitEdits"]>>;
 	try {
@@ -100,7 +102,7 @@ export async function mergeCanvas(env: Env, op: ReconcileOp, h: BodyHandle): Pro
 				?? (diskAtSynced ? rankDisk(disk.data, null, crdt.ranked) : await crdtBase());
 			triedBase = base0;
 			// Fields of a record whose map lost a concurrent create are not the replica's: the disk's are this side's change.
-			const base = base0 && baseSeenBy(base0, h.doc);
+			const base = base0 && baseSeenBy(base0, h.doc, base0 === storedBase ? baseRec?.seen ?? null : null);
 			await ctx.deps.clock.yieldNow();
 			const m = mergeCanvasSides({ base, disk: disk.data, crdt, limits: ctx.mergeLimits });
 			const mHash = await projectionHash(port, m.projection);
@@ -112,6 +114,7 @@ export async function mergeCanvas(env: Env, op: ReconcileOp, h: BodyHandle): Pro
 			h.assertWritable();
 			applyCanvas(h.doc, h.mergeOrigin, m.target);
 			v0 = h.version();
+			seen = Y.encodeStateVector(h.doc);
 			out = m;
 			outHash = mHash;
 			break;
@@ -137,7 +140,7 @@ export async function mergeCanvas(env: Env, op: ReconcileOp, h: BodyHandle): Pro
 	}
 
 	// Hashed before the write: nothing awaits between the write and the T_synced commit that records it.
-	const base = await hashBase(port, docId, canvasToMergeText(out.projection.ranked));
+	const base = await hashCanvasBase(port, docId, canvasToMergeText(out.projection.ranked), seen);
 	let stat = rd.stat;
 	let fingerprint = F;
 	let hash = diskHash;
@@ -148,7 +151,7 @@ export async function mergeCanvas(env: Env, op: ReconcileOp, h: BodyHandle): Pro
 		});
 		const w = writeOk(res);
 		if (!w) {
-			const rebased = s ? await rebaseOnDisk(env, s, out.diskRanked, F, rd.stat) : null;
+			const rebased = s ? await rebaseOnDisk(env, s, out.diskRanked, seen, F, rd.stat) : null;
 			await ctx.commit({
 				intentDrop: intent ? [intent.id] : [],
 				syncedPut: rebased ? [rebased.entry] : [],
@@ -177,9 +180,9 @@ export async function mergeCanvas(env: Env, op: ReconcileOp, h: BodyHandle): Pro
 	return "ok";
 }
 
-async function rebaseOnDisk(env: Env, s: SyncedEntry, disk: CanvasRanked, F: DiskFingerprint, stat: { size: number; mtimeMs: number }) {
+async function rebaseOnDisk(env: Env, s: SyncedEntry, disk: CanvasRanked, seen: Uint8Array, F: DiskFingerprint, stat: { size: number; mtimeMs: number }) {
 	const port = env.ctx.deps.hash;
-	const base = await hashBase(port, s.docId, canvasToMergeText(disk));
+	const base = await hashCanvasBase(port, s.docId, canvasToMergeText(disk), seen);
 	const contentHash = await canvasLogicalHash(port, disk.data);
 	const { fileGone: _gone, renamedTo: _to, ...live } = s; // the disk holds the doc's file
 	const entry = env.ctx.record({ ...live, contentHash, fingerprint: F, size: stat.size, mtimeMs: stat.mtimeMs, hasBase: base !== null });
@@ -207,10 +210,11 @@ export async function diskMaterializeCanvas(env: Env, op: MaterializeOp): Promis
 		const version = await framedVersion(h);
 		if (!version) return "fail";
 		const p = projectCanvasBytes(h.doc);
+		const seen = Y.encodeStateVector(h.doc);
 		if (!p.ok) return invalid(env, op.docId, op.path, `crdt: ${p.reason}`, `crdt:${version.remoteSeq}`);
 		// Hashed before the write: nothing awaits between the write and the T_synced commit that records it.
 		const hash = await projectionHash(ctx.deps.hash, p);
-		const base = await hashBase(ctx.deps.hash, op.docId, canvasToMergeText(p.ranked));
+		const base = await hashCanvasBase(ctx.deps.hash, op.docId, canvasToMergeText(p.ranked), seen);
 		const res = await ctx.exec({ t: "write", area: "vault", path: op.path, data: { t: "text", text: p.text }, precondition: { t: "absent" }, docId: op.docId, purpose: "materialize" });
 		const out = writeOk(res);
 		if (!out) {

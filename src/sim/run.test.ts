@@ -13,7 +13,7 @@ import { SIM_TUNING, SimDevice } from "./device";
 import { DURABILITY_RETRY_MS } from "../engine/body/sender";
 import { SimNet } from "./net";
 import { VirtualClock } from "./clock";
-import type { DocId, VaultPath } from "../core/types";
+import { NS_STREAM, type DocId, type VaultPath } from "../core/types";
 
 // Seed 520 (3 devices): C's frame refused at a daily-limit latch that lifted before its next frame, which committed,
 // left A a causal hole for ~750 ms until the 1 s retry. Sim tuning re-read 3 times over 180 ms and froze the doc for good.
@@ -460,4 +460,52 @@ test("sim: a fresh process reproduces this process's digests and traces (no modu
 	const again: unknown[] = [];
 	for (const cfg of cfgs) again.push(summary(await runSim(cfg)));
 	assert.deepEqual(again, here, "the same seeds rerun in this process");
+});
+
+// Soak seed 2005113155: a broken save was looked up by its broken bytes alone, so with two canvases broken the same way
+// the save of a deleted one completed over the other, and the checks read the overwritten records as lost.
+test("sim: a broken canvas save never completes at another canvas broken with the same bytes", async () => {
+	const step = (i: number, gapMs: number, canvas: Extract<Step, { canvas: unknown }>["canvas"]): Step => ({ i, gapMs, canvas });
+	const r = await runSim({ seed: 1, devices: 2, faults: null }, [
+		step(0, 100, { t: "cCreate", dev: 0, name: 0, nodes: 3, seed: 1 }),
+		step(1, 3_000, { t: "cCreate", dev: 0, name: 1, nodes: 3, seed: 2 }),
+		step(2, 5_000, { t: "cBroken", dev: 0, file: 0, seed: 3, by: "user", kind: "notObject", fixMs: 15_000 }),
+		step(3, 300, { t: "cBroken", dev: 0, file: 0.9, seed: 4, by: "user", kind: "notObject", fixMs: 20_000 }),
+		step(4, 300, { t: "cDelete", dev: 0, file: 0 }),
+	]);
+	const saves = (r.trace ?? []).filter((l) => l.includes("broken save of")).map((l) => l.slice(l.indexOf("broken save")));
+	assert.deepEqual(saves, ["broken save of canvas/c0.canvas abandoned (file gone)", "broken save of canvas/c1.canvas completed at canvas/c1.canvas"]);
+	assert.deepEqual(r.violations.map((v) => `${v.inv}: ${v.detail}`), []);
+});
+
+// Soak seed 1812215470: the hostile device copied the key of a roll the relay had not taken yet; a crash then lost the
+// roll for good, and the ns frame it had sealed under that key halted every other device.
+test("sim: the hostile device seals only under key epochs the k stream published", async () => {
+	let sealed: number[] = [];
+	const r = await runSim({
+		seed: 1, devices: 2, faults: null, crypto: "suite1",
+		observe: (label, _devs, net) => {
+			// Envelope: version, suite, keyEpoch (varuint).
+			if (label === "end") sealed = net.relay.rows(NS_STREAM, { includeGc: true }).filter((x) => x.deviceId === "hostile-device").map((x) => x.payload[2] ?? 0);
+		},
+	}, [
+		{ i: 0, gapMs: 5_000, fault: { t: "dailyLimit", durationMs: 8_000 } }, // the roll waits
+		{ i: 1, gapMs: 500, fault: { t: "keyRoll", dev: 0, also: null } },
+		{ i: 2, gapMs: 1_500, fault: { t: "hostile", kind: "nsInvalid", pick: 0.1 } },
+	]);
+	assert.ok((r.trace ?? []).includes("1 fault keyRoll A"));
+	assert.deepEqual(sealed, [1]);
+	assert.deepEqual(r.violations.map((v) => `${v.inv}: ${v.detail}`), []);
+});
+
+// Soak seed 1838483898: the reconnect inside the hostile device's re-seal found a new vault epoch, which drops the
+// frames it was re-sealing; it read one of them all the same and its loop died.
+test("sim: an epoch reset while the hostile device re-seals drops its stale frames", async () => {
+	const r = await runSim({ seed: 1838483898, devices: 5, faults: null, crypto: "suite1" }, [
+		{ i: 260, gapMs: 811, fault: { t: "hostile", kind: "outOfOrder", pick: 0.42739254562184215 } },
+		{ i: 292, gapMs: 883, fault: { t: "revoke", dev: 4, by: 2, rekeyMs: 21930, rkSeed: 60140839 } },
+		{ i: 539, gapMs: 367, canvas: { t: "cExtra", dev: 3, file: 0.5741460162680596, target: "root", pick: 0.9223685609176755, key: 2, del: true } },
+		{ i: 351, gapMs: 147, fault: { t: "epochReset" } },
+	]);
+	assert.deepEqual(r.violations.map((v) => `${v.inv}: ${v.detail}`), []);
 });

@@ -489,9 +489,12 @@ test("row live/present/absent: a delete that waits marks fileGone; a file re-cre
 	// edit beats delete while waiting: the doc comes back at its (free) remote path
 	const edited = R("d1", "b.md", { body: { ...R("d1", "a.md").body!, version: V(11) } });
 	assert.deepEqual(run({ ...sc, remote: [edited] }).ops, [{ op: "diskMaterialize", docId: "d1", path: "b.md", expect: { t: "absent" } }]);
-	// ... and at the path the new file holds, the file merges into the doc after all (fileGone cleared)
+	// ... and at the path the new file holds, the file merges into the doc after all, with no base: it is no edit of the
+	// deleted file, and what it lacks of that file's base is not removed (sweep seed 863461106: a peer's edit was)
 	const editedHere = R("d1", "a.md", { body: { ...R("d1", "a.md").body!, version: V(11) } });
-	assert.deepEqual(run({ ...sc, remote: [editedHere] }).ops, [{ op: "syncedPut", entry: S("d1", "a.md") }]);
+	assert.deepEqual(run({ ...sc, remote: [editedHere] }).ops, [{ op: "reconcileContent", docId: "d1", path: "a.md", kind: "markdown", hasBase: false, noBase: true }]);
+	// the deleted file's own bytes put back: the doc's file again (fileGone cleared)
+	assert.deepEqual(run({ ...sc, remote: [editedHere], local: [L("a.md", h("c0"))] }).ops, [{ op: "syncedPut", entry: S("d1", "a.md") }]);
 	// an inferred rename of the doc clears it too
 	const renamed = run({ ...base, synced: [gone], local: [L("c.md", h("c0"))], over: { renames: [{ from: "a.md", to: "c.md", atMs: 1 }] } });
 	assert.deepEqual(opsOf(renamed), ["nsRename", "syncedPut"]);
@@ -766,9 +769,9 @@ test("row pruned: a restore duty (own sent rows the pruned delete did not cover)
 	assert.equal(freshIdBudget(inp.synced, inp.local, inp.remote, (d) => duty.restoreDuty.has(d)), 1);
 	// no duty: the delete covered every own row, the trash stands
 	assert.deepEqual(opsOf(run(sc)), ["diskTrash", "syncedDrop"]);
-	// the duty never overrides a live owner of the file (its S at the path): S is dropped, the file stays the owner's
+	// the duty never overrides a live owner of the file (its S at the path): S goes, the file stays the owner's
 	const owned = run({ synced: [S("d1", "a.md"), S("d2", "a.md")], local: [L("a.md", h("c0"))], remote: [R("d2", "a.md")] }, duty);
-	assert.deepEqual(opsOf(owned).filter((o) => o !== "reconcileContent" && o !== "syncedPut"), ["syncedDrop"]);
+	assert.deepEqual(opsOf(owned).filter((o) => o !== "reconcileContent" && o !== "syncedPut"), ["rebind"]);
 });
 
 test("row pruned: a restore duty with the replica ahead of S -> the replica is merged into the file first, under the old id", () => {
@@ -787,11 +790,12 @@ test("row pruned: a restore duty with the replica ahead of S -> the replica is m
 	assert.deepEqual(opsOf(run(sc, { prunedBody: ahead.prunedBody })), ["diskTrash", "syncedDrop"]);
 });
 
-test("row pruned: the file is a live doc's (its S at the path, or its bytes) -> syncedDrop only, no trash, no create", () => {
+test("row pruned: the file is a live doc's (its S at the path, or its bytes) -> rebind to it, no trash, no create", () => {
 	// Sim seed 222: the create from before the IDB wipe did fold (d2, synced here through S1) at the same path, with
 	// the same bytes. Trashing the file for d1 made d2's row read it as deleted by the user: nsDelete everywhere.
 	const twin = { remote: [R("d2", "a.png", { blob: { hash: h("b0"), size: 10_000, rev: 8 }, createHash: h("b0") })] };
-	const drop = [{ op: "syncedDrop", docId: "d1" }];
+	// A rebind (its S goes; views bound to d1 re-open on d2), as for a merged alias not pruned yet (sweep seed 465625226).
+	const drop = [{ op: "rebind", fromDocId: "d1", toDocId: "d2", path: "a.png" }];
 	const both = run({ ...twin, synced: [S("d1", "a.png", { nsTouchSeq: 0, blobRev: 0 }), S("d2", "a.png", { blobRev: 8, nsTouchSeq: 8 })], local: [L("a.png", h("b0"))] });
 	assert.deepEqual(both.ops, drop);
 	// also for a doc seen committed (a real prune): the file still belongs to the live doc at its path
@@ -1355,3 +1359,61 @@ test("plan() equals planWith() with default context; untouched fixtures give emp
 });
 
 export type _Unused = PlannerInput;
+
+// ---------------------------------------------------------------------------
+// Sweep and soak failures: whose file, whose bytes
+// ---------------------------------------------------------------------------
+
+test("observed rename onto a path another doc's rename freed: both docs move, the freeing one first (sweep seed 413589178)", () => {
+	// n5 -> n2, then n0 -> n5: the path n5 has a record, and unpaired n0's doc was deleted and its file created anew.
+	const renames = [{ from: "n5.md", to: "n2.md", atMs: 1 }, { from: "n0.md", to: "n5.md", atMs: 2 }];
+	const docs = [["d0", "n0.md", "c0"], ["d5", "n5.md", "c5"]] as const;
+	const p = run({
+		remote: docs.map(([d, at]) => R(d, at)), synced: docs.map(([d, at, c]) => S(d, at, { contentHash: h(c) })),
+		local: [L("n2.md", h("c5")), L("n5.md", h("c0"))], over: { renames },
+	});
+	assert.deepEqual(p.ops.filter((o) => o.op !== "syncedPut"), [{ op: "nsRename", docId: "d5", path: "n2.md" }, { op: "nsRename", docId: "d0", path: "n5.md" }]);
+	// a chain of three settles link by link
+	const three = run({
+		remote: [R("d0", "n0.md"), R("d5", "n5.md"), R("d7", "n7.md")], synced: [S("d0", "n0.md"), S("d5", "n5.md", { contentHash: h("c5") }), S("d7", "n7.md", { contentHash: h("c7") })],
+		local: [L("n2.md", h("c5")), L("n5.md", h("c0")), L("n0.md", h("c7"))], over: { renames: [...renames, { from: "n7.md", to: "n0.md", atMs: 3 }] },
+	});
+	assert.deepEqual(three.ops.flatMap((o) => (o.op === "nsRename" ? [`${o.docId}>${o.path}`] : [])), ["d5>n2.md", "d0>n5.md", "d7>n0.md"]);
+});
+
+test("two records at one path: the file is the live doc's there, not an edit of the deleted one (sweep seed 465624936)", () => {
+	const p = run({
+		remote: [R("d1", "a.md", { state: "deleted", deletedSeq: 9 }), R("d2", "a.md")],
+		synced: [S("d1", "a.md"), S("d2", "a.md", { contentHash: h("c2"), fingerprint: fp("c2") })], local: [L("a.md", h("c2"))],
+	});
+	assert.deepEqual(p.ops, [{ op: "syncedDrop", docId: "d1" }]);
+});
+
+test("S behind a move, the doc's body not here yet: the file with S's bytes at the remote path is still the doc's (sweep seed 397754476)", () => {
+	const p = run({ remote: [R("d1", "b.md")], synced: [S("d1", "a.md")], local: [L("a.md", h("c9")), L("b.md", h("c0"))] });
+	assert.deepEqual(p.ops, [{ op: "syncedPut", entry: S("d1", "b.md") }]);
+});
+
+test("this device's own setBlob, not folded yet, is no other device's change: not fetched over a revert, no edit against a delete (sweep seed 94524624)", () => {
+	const mine = R("d9", "img.png", { pendingLocal: true, blob: { hash: h("b2"), size: 7, rev: 1_000_001 } });
+	const wait = { op: "wait", docId: "d9", reason: "pending-ns" };
+	assert.deepEqual(run({ remote: [mine], synced: [S("d9", "img.png")], local: [L("img.png", h("b0"))] }).ops, [wait]);
+	const gone = run({ remote: [mine], synced: [S("d9", "img.png")] });
+	assert.deepEqual(gone.ops.filter((o) => o.op !== "syncedPut"), [wait]);
+	assert.equal(find(gone, "syncedPut").entry.fileGone, true);
+});
+
+test("row live/present/absent: a doc whose content is still on its way was not edited: no empty file in place of the deleted one (sweep seed 243833690)", () => {
+	const r = R("d1", "a.md", { body: { ...R("d1", "a.md").body!, version: V(12), hasContent: false } });
+	const p = run({ remote: [r], synced: [S("d1", "a.md")] });
+	assert.deepEqual(p.ops.filter((o) => o.op !== "syncedPut"), [{ op: "wait", docId: "d1", reason: "body-empty" }]);
+	assert.equal(find(p, "syncedPut").entry.fileGone, true);
+	assert.deepEqual(opsOf(run({ remote: [r], synced: [S("d1", "a.md")] }, { lostCreateBody: new Set([id("d1")]) })), ["diskMaterialize"]);
+});
+
+test("row pruned: an alias's replica ahead of its file is merged into the file before the file goes to its doc (sweep seed 465625226)", () => {
+	const sc = { remote: [R("d2", "a.md")], synced: [S("d1", "a.md"), S("d2", "a.md")], local: [L("a.md", h("c0"))] };
+	const ahead = run(sc, { prunedBody: new Map([[id("d1"), V(10, 3)]]) });
+	assert.deepEqual(ahead.ops, [{ op: "reconcileContent", docId: "d1", path: "a.md", kind: "markdown", hasBase: true }]);
+	assert.deepEqual(run(sc).ops, [{ op: "rebind", fromDocId: "d1", toDocId: "d2", path: "a.md" }]);
+});

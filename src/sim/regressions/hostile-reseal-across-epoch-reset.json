@@ -1,0 +1,96 @@
+{
+	"seed": 1838483898,
+	"config": {
+		"seed": 1838483898,
+		"devices": 5,
+		"crypto": "suite1",
+		"steps": 393,
+		"faults": {
+			"engineCrash": 0,
+			"appCrash": 0,
+			"commitCrash": 0,
+			"idbWipe": 0.498,
+			"idbLost": 2.533,
+			"offline": 0,
+			"ioFail": 0.689,
+			"background": 0.768,
+			"socketDrop": 0,
+			"relayRestart": 2.499,
+			"relayDrain": 0.81,
+			"httpFail": 0.333,
+			"dailyLimit": 0,
+			"epochReset": 0.238,
+			"clockSkew": 0,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 2.393,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 6.309,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.179
+	},
+	"minimizedPlan": [
+		{
+			"i": 260,
+			"gapMs": 811,
+			"fault": {
+				"t": "hostile",
+				"kind": "outOfOrder",
+				"pick": 0.42739254562184215
+			}
+		},
+		{
+			"i": 292,
+			"gapMs": 883,
+			"fault": {
+				"t": "revoke",
+				"dev": 4,
+				"by": 2,
+				"rekeyMs": 21930,
+				"rkSeed": 60140839
+			}
+		},
+		{
+			"i": 539,
+			"gapMs": 367,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 3,
+				"file": 0.5741460162680596,
+				"target": "root",
+				"pick": 0.9223685609176755,
+				"key": 2,
+				"del": true
+			}
+		},
+		{
+			"i": 351,
+			"gapMs": 147,
+			"fault": {
+				"t": "epochReset"
+			}
+		}
+	],
+	"masterSeed": 809458398,
+	"label": "HOSTILE_FAULTS[10] long d5 s393 suite1",
+	"violations": [
+		{
+			"inv": "clean",
+			"detail": "hostile device: tick loop threw: TypeError: Cannot read properties of undefined (reading 'stream')\n    at HostileDevice.resealStale (/tmp/claude-0/s/097519731047/scratchpad/hd/src/sim/hostile.ts:316:36)\n    at async /tmp/claude-0/s/097519731047/scratchpad/hd/src/sim/hostile.ts:422:9"
+		}
+	],
+	"note": "Sim model: an epoch reset during the hostile device's re-seal dropped the frame it then read."
+}

@@ -290,6 +290,11 @@ export class SimRelay implements RelayPort {
 		return res;
 	}
 
+	/** Checkpoints stored since the relay started (every stream class). */
+	checkpointsStored(): number {
+		return Object.values(this.ckpt.put).reduce((n, by) => n + (by?.ok ?? 0), 0);
+	}
+
 	private checkpointPutInner(session: SimRelaySession, stream: StreamName, coversSeq: Seq, expected: Seq, bytes: Uint8Array): PutCheckpointResult {
 		if (!session.canWrite) return { t: "refused", reason: "forbidden", retryAfterMs: null };
 		if (!validStreamName(stream)) throw new SimRelayError("invalid_stream");

@@ -1,0 +1,129 @@
+{
+	"seed": 1969812005,
+	"config": {
+		"seed": 1969812005,
+		"devices": 5,
+		"crypto": "suite1",
+		"steps": 116,
+		"faults": {
+			"engineCrash": 0,
+			"appCrash": 0,
+			"commitCrash": 2.045,
+			"idbWipe": 0.87,
+			"idbLost": 0,
+			"offline": 0,
+			"ioFail": 0,
+			"background": 0.874,
+			"socketDrop": 1.768,
+			"relayRestart": 2.743,
+			"relayDrain": 0,
+			"httpFail": 0.899,
+			"dailyLimit": 0,
+			"epochReset": 0,
+			"clockSkew": 3.912,
+			"keyStoreLoss": 0,
+			"keyRoll": 1.268,
+			"revoke": 1.147,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.235
+	},
+	"minimizedPlan": [
+		{
+			"i": 43,
+			"gapMs": 400,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.4320760651025921,
+				"pos": 0.9562018571887165,
+				"by": "user"
+			}
+		},
+		{
+			"i": 45,
+			"gapMs": 872,
+			"fault": {
+				"t": "keyRoll",
+				"dev": 1,
+				"also": 0
+			}
+		},
+		{
+			"i": 46,
+			"gapMs": 111,
+			"fault": {
+				"t": "relayRestart"
+			}
+		},
+		{
+			"i": 80,
+			"gapMs": 1483,
+			"fault": {
+				"t": "commitCrash",
+				"dev": 0,
+				"commits": 7,
+				"when": "before",
+				"downMs": 3431
+			}
+		},
+		{
+			"i": 154,
+			"gapMs": 379,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.47686710697598755,
+				"node": 0.9287179261445999
+			}
+		},
+		{
+			"i": 83,
+			"gapMs": 942,
+			"user": {
+				"t": "diskInsert",
+				"dev": 4,
+				"file": 0.9734290007036179,
+				"pos": 0.09851258201524615,
+				"by": "user"
+			}
+		},
+		{
+			"i": 84,
+			"gapMs": 809,
+			"user": {
+				"t": "rename",
+				"dev": 3,
+				"file": 0.12647415418177843,
+				"name": 5
+			}
+		}
+	],
+	"masterSeed": 826600773,
+	"label": "HOSTILE_FAULTS[9] short d5 s116 suite1",
+	"violations": [
+		{
+			"inv": "clean",
+			"detail": "no quiescence within 600000ms: B log busy"
+		},
+		{
+			"inv": "clean",
+			"detail": "B: log engine not idle"
+		}
+	],
+	"note": "own k records resent on STREAM_RESEND"
+}

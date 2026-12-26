@@ -150,6 +150,8 @@ export interface ReconcilerDeps {
 	 * last disk text the replica absorbed (boundDisk). Such a disk side is not an edit: the merge base is the text.
 	 */
 	readonly boundSavedText?: (docId: DocId, text: string) => boolean;
+	/** The engine renamed a file: views on it moved with it (Obsidian moves view.file), before the vault event says so. */
+	readonly onDiskRenamed?: (fromKey: PathKey, to: VaultPath) => void;
 	/** A host attachment is still recovering/uploading or waiting for its initial buffered edits. */
 	readonly boundReady?: (docId: DocId) => boolean;
 	/**
@@ -238,6 +240,7 @@ export class Ctx {
 		const op = { ...spec, opId: ++this.opId } as DiskOp;
 		const [res] = await this.deps.disk.exec([op], lane);
 		if (!res) throw new Error("disk gateway returned no result");
+		if (op.t === "rename" && res.t === "rename" && res.outcome.ok) this.deps.onDiskRenamed?.(this.pk(op.from), op.to);
 		return res;
 	}
 

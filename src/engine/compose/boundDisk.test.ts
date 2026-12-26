@@ -73,3 +73,24 @@ test("native drawing conversion detaches before its encoded reload can enter Y.T
 	assert.equal(requested.length, 1);
 	assert.equal(w.r.ctx.localAt("n.md")?.kind, "blob");
 });
+
+test("a bound merge's conflict copy survives a crash between its retries: the next engine writes it (soak seed 10946788)", async () => {
+	const { w, id, disk } = await savedOnQuit();
+	const { ctx } = w.r;
+	const exec = ctx.exec.bind(ctx);
+	Object.assign(ctx, { exec: async (op: { t: string; purpose?: string }) => (op.purpose === "conflict-copy" ? { t: "write", outcome: { ok: false, reason: "io" } } : exec(op as never)) });
+	void disk.writeConflictCopy("n.md", id, "the other version");
+	for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+	assert.deepEqual([...ctx.store.intents.values()].map((i) => [i.kind, i.text]), [["bound-copy", "the other version"]]);
+	// The engine dies here. The next one resumes from the store.
+	Object.assign(ctx, { exec });
+	const rt = { rec: w.r, log: { bodyDurable: () => true } };
+	const next = new BoundDisk({ bound: new BoundDocs({ post: () => undefined, window: () => 1e9, durableNow: () => true }), runtime: () => rt as never, post: () => undefined, clock: () => w.clock, disposed: () => false });
+	const copies = () => w.vault.paths().filter((p) => p.includes("(conflict")).map((p) => w.vault.text(p));
+	await next.resumeCopies(rt as never);
+	for (let i = 0; i < 200 && ctx.store.intents.size > 0; i++) await new Promise((r) => setImmediate(r));
+	assert.deepEqual(copies(), ["the other version"]);
+	assert.equal(ctx.store.intents.size, 0);
+	await next.resumeCopies(rt as never);
+	assert.equal(copies().length, 1);
+});

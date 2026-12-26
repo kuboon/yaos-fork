@@ -77,4 +77,21 @@ describe("suite 1 in the engine", () => {
 			await x.engine.stop();
 		}
 	});
+
+	it("a k append the relay lost in a restart goes again on the same session (soak seed 1969812005)", async () => {
+		const clock = new VirtualClock(Date.UTC(2026, 0, 1, 12, 0));
+		const relay = new SimRelay({ clock });
+		const g = await genesis();
+		relay.pauseCommits();
+		const x = await start(relay, "dev-x", { keys: [{ e: 1, k: K(1) }], records: [g] }, { clock });
+		try {
+			await until(() => relay.pendingCount() > 0, 10_000, "the re-publish on the relay, not committed", clock);
+			relay.restart();
+			relay.resumeCommits();
+			await until(() => relay.rows(KEYRING_STREAM).length === 1 && x.engine.isIdle(), 20_000, "sent again, then idle", clock);
+			assert.deepEqual(relay.rows(KEYRING_STREAM)[0]!.payload, g);
+		} finally {
+			await x.engine.stop();
+		}
+	});
 });

@@ -18,6 +18,7 @@ import type { ConflictReason, DocId, PathKey, VaultPath } from "../../core/types
 import { LANE, type EngineToMain } from "../../protocol/messages";
 import type { ClockPort } from "../../ports/clock";
 import type { VaultEvent, VaultStat } from "../../ports/vault";
+import { intentId } from "../reconcile/blobJobs";
 import { MAX_TEXT_FILE_BYTES } from "../reconcile/localState";
 import { makeBase } from "../reconcile/store";
 import type { BoundDoc, BoundDocs } from "./boundDocs";
@@ -28,6 +29,15 @@ export const BOUND_SAVED_DEBOUNCE_MS = 50;
 export const CHECK_SAVED_RETRY_MS = 1_000;
 export const CONFLICT_COPY_RETRY_MS: readonly number[] = [250, 1_000, 2_000, 5_000, 10_000, 30_000];
 const CONFLICT_COPY_NAME_TRIES = 12;
+
+/** A bound merge's conflict copy on its way to the disk, stored as a `bound-copy` intent. */
+interface BoundCopy {
+	readonly id: string;
+	readonly path: VaultPath;
+	readonly docId: DocId;
+	readonly text: string;
+	readonly reason: ConflictReason;
+}
 
 export interface BoundDiskDeps {
 	readonly bound: BoundDocs;
@@ -40,7 +50,9 @@ export interface BoundDiskDeps {
 }
 
 export class BoundDisk {
-	private readonly pending = new Set<{ readonly path: string; readonly text: string }>();
+	/** Ids of the copies being written (their `bound-copy` intents): resumeCopies leaves them alone. */
+	private readonly copying = new Set<string>();
+	private copyNo = 0;
 	private readonly opaqueCopies = new Set<DocId>();
 	readonly stats = { reloads: 0, reloadMerges: 0, boundSaved: 0, conflictCopies: 0 };
 
@@ -70,11 +82,6 @@ export class BoundDisk {
 			void this.writeConflictCopy(b.path, docId, crdt, "both-edited").then(ok => { if (ok) finish(); });
 		} else finish();
 		return true;
-	}
-
-	/** Conflict copies that hit a disk error and live only in memory until a retry lands (sim: lost at a crash). */
-	pendingConflictCopies(): { readonly path: string; readonly text: string }[] {
-		return [...this.pending];
 	}
 
 	/** Vault events (any source): a modify / create / rename onto a bound file schedules its save check. */
@@ -118,7 +125,12 @@ export class BoundDisk {
 			}
 			b.diskText = incoming; // absorbed: merged into the replica, or kept by the conflict copy below
 			save = target !== incoming;
-			if (r.kind === "conflict") void this.writeConflictCopy(b.path, docId, r.conflictCopy, r.reason);
+			if (r.kind === "conflict") {
+				// The view saves over the other version once it is answered: the copy's text is durable before that.
+				const copy = await this.keepCopy(b.path, docId, r.conflictCopy, r.reason);
+				void this.writeCopy(copy);
+				if (this.deps.bound.get(docId) !== b || !b.attached.has(viewId)) return;
+			}
 		}
 		this.deps.bound.queue(b, { t: "reloaded", viewId, reload, save });
 	}
@@ -201,39 +213,83 @@ export class BoundDisk {
 	}
 
 	/**
-	 * The copy text exists only in memory once the merge has replaced it in the replica, so an I/O failure is
-	 * retried (backoff, capped) while the engine runs. Gives up on a non-transient refusal or when every
-	 * candidate name is taken.
+	 * The copy text exists only here once the merge has replaced it in the replica: it goes into a `bound-copy` intent
+	 * first (a crash before the write, or between retries of a failing one, lost it: soak seed 10946788), and an I/O
+	 * failure is retried (backoff, capped) while the engine runs, and by the next one (resumeCopies). Gives up on a
+	 * non-transient refusal or when every candidate name is taken.
 	 */
 	async writeConflictCopy(path: VaultPath, docId: DocId, text: string, reason: ConflictReason = "both-edited"): Promise<boolean> {
+		return this.writeCopy(await this.keepCopy(path, docId, text, reason));
+	}
+
+	/** Store the copy's text; a store that refuses it leaves the write to go ahead without. */
+	private async keepCopy(path: VaultPath, docId: DocId, text: string, reason: ConflictReason): Promise<BoundCopy> {
+		const rt = this.deps.runtime();
+		const now = rt?.rec.ctx.now() ?? 0;
+		const id = `${intentId("bound-copy", docId, path)}|${now}|${++this.copyNo}`;
+		this.copying.add(id);
+		const copy: BoundCopy = { id, path, docId, text, reason };
+		await this.putIntent(copy, null).catch((e: unknown) => rt?.diag(`conflict copy of ${path} not stored: ${String(e)}`));
+		return copy;
+	}
+
+	private async putIntent(c: BoundCopy, toPath: VaultPath | null): Promise<void> {
+		const ctx = this.deps.runtime()?.rec.ctx;
+		if (!ctx) return;
+		await ctx.commit({ intentPut: [{
+			id: c.id, docId: c.docId, kind: "bound-copy", subjectHash: null, fromPath: c.path, toPath, step: 1, createdAtMs: ctx.now(), text: c.text,
+		}] });
+	}
+
+	/** The copies a crash left unwritten (intents of an earlier runtime): written now. One that did land is only dropped. */
+	async resumeCopies(rt: VaultRuntime): Promise<void> {
+		const { ctx } = rt.rec;
+		for (const i of [...ctx.store.intents.values()]) {
+			if (i.kind !== "bound-copy" || this.copying.has(i.id)) continue;
+			if (i.docId === null || i.fromPath === null || i.text === undefined) {
+				await ctx.commit({ intentDrop: [i.id] });
+				continue;
+			}
+			this.copying.add(i.id);
+			const at = i.toPath === null ? null : await ctx.read(i.toPath, MAX_TEXT_FILE_BYTES).catch(() => null);
+			if (at?.ok && utf8Decode(at.bytes) === i.text) {
+				this.copying.delete(i.id);
+				await ctx.commit({ intentDrop: [i.id] });
+				continue;
+			}
+			void this.writeCopy({ id: i.id, path: i.fromPath, docId: i.docId, text: i.text, reason: "recovered" });
+		}
+	}
+
+	private async writeCopy(c: BoundCopy): Promise<boolean> {
 		let attempt = 0;
-		const pending = { path, text };
 		try {
 			for (;;) {
 				const rt = this.deps.runtime();
-				const r = rt ? await this.tryConflictCopy(rt, path, docId, text, reason) : "io";
-				if (r === "ok") return true;
-				if (r === "give-up") break;
-				if (attempt === 0) {
-					this.pending.add(pending);
-					this.notice("warn", "conflict-copy-retrying", `Could not write a conflict copy for ${path} (disk error); retrying.`);
+				const r = rt ? await this.tryConflictCopy(rt, c) : "io";
+				if (r !== "io") {
+					await rt?.rec.ctx.commit({ intentDrop: [c.id] }).catch(() => undefined);
+					if (r === "ok") return true;
+					break;
 				}
+				if (attempt === 0) this.notice("warn", "conflict-copy-retrying", `Could not write a conflict copy for ${c.path} (disk error); retrying.`);
 				const delay = CONFLICT_COPY_RETRY_MS[Math.min(attempt, CONFLICT_COPY_RETRY_MS.length - 1)] ?? 30_000;
 				attempt++;
 				const clock = this.deps.clock();
-				if (!clock) break;
+				if (!clock) return false;
 				await new Promise<void>((resolve) => clock.setTimer(delay, resolve));
-				if (this.deps.disposed()) break;
+				if (this.deps.disposed()) return false; // its intent stays: the next engine writes it
 			}
 		} finally {
-			this.pending.delete(pending);
+			this.copying.delete(c.id);
 		}
-		this.notice("error", "conflict-copy-failed", `Could not write a conflict copy for ${path}; the other version is kept in the editor history only.`);
+		this.notice("error", "conflict-copy-failed", `Could not write a conflict copy for ${c.path}; the other version is kept in the editor history only.`);
 		return false;
 	}
 
 	/** Names come from core conflictName (DESIGN §f.7); a name another writer took meanwhile is skipped. */
-	private async tryConflictCopy(rt: VaultRuntime, path: VaultPath, docId: DocId, text: string, reason: ConflictReason): Promise<"ok" | "io" | "give-up"> {
+	private async tryConflictCopy(rt: VaultRuntime, c: BoundCopy): Promise<"ok" | "io" | "give-up"> {
+		const { path, docId, text, reason } = c;
 		const ctx = rt.rec.ctx;
 		const view = ctx.log.view();
 		const nowMs = ctx.now();
@@ -243,6 +299,7 @@ export class BoundDisk {
 				path, docId, deviceLabel: ctx.deps.deviceLabel, nowMs, tzOffsetMinutes: ctx.deps.tzOffsetMinutes?.() ?? 0,
 				pathKey: ctx.pk, isTaken: (k) => taken.has(k) || ctx.local.has(k) || view.remoteByPathKey.has(k),
 			});
+			await this.putIntent(c, target).catch(() => undefined);
 			const res = await ctx.exec({ t: "write", area: "vault", path: target, data: { t: "text", text }, precondition: { t: "absent" }, docId: null, purpose: "conflict-copy" }, LANE.openNote).catch(() => null);
 			if (!res || res.t !== "write") return "io";
 			const out = res.outcome;

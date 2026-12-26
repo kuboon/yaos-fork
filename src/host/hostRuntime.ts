@@ -93,7 +93,14 @@ export class HostRuntime {
 			fatal: (message) => this.engine.fail(message),
 			link: {
 				post: (m) => void this.engine.post(m as Parameters<EngineHost["post"]>[0]), // binding posts events only
-				openDoc: (path, viewId) => this.engine.request({ t: "openDoc", path, viewId }),
+				openDoc: (path, viewId) => {
+					// The path is read against the engine's knowledge of the files: the vault events up to now go first. A
+					// view opened (or renamed) at a path a batched rename had freed bound to the doc that left it, and the
+					// rename, arriving after, moved the view's file along with that doc (sweep seed 413589178: a note's
+					// text over another's).
+					this.batcher.flush();
+					return this.engine.request({ t: "openDoc", path, viewId });
+				},
 			},
 		});
 		this.disk = new DiskExecutor({

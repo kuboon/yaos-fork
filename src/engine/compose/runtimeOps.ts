@@ -91,7 +91,8 @@ export function bindTarget(rt: BindTargetRuntime, key: PathKey): RemoteEntry | u
 	if (s?.fileGone && s.pathKey === key) return undefined;
 	// The doc's file is elsewhere: at its synced path, or where an observed rename took it (§f.2 L lookup).
 	const own = s ? syncedFileKey(s, ctx.renames, ctx.pk) : null;
-	if (own !== null && own !== key && ctx.local.has(own)) return undefined;
+	// A rename's target may not be in the local tree yet (its stat runs with the next pass): the file is there all the same.
+	if (own !== null && own !== key && (own !== s!.pathKey || ctx.local.has(own))) return undefined;
 	if (!ctx.local.has(key)) return e;
 	// The file at the path is another doc's: synced there, or renamed there by the user (sim storm seed 86: B renamed
 	// a deleted doc's file offline onto the path the remote then moved a live doc to; the bind merged the deleted

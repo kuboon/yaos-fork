@@ -317,9 +317,9 @@ test("canvasMerge: a field whose map lost a concurrent create of the record is t
 	const lost = new Y.Doc();
 	Y.applyUpdate(lost, Y.encodeStateAsUpdate(a));
 	const base = ranked(withColor);
-	const seen = baseSeenBy(base, lost);
+	const seen = baseSeenBy(base, lost, null);
 	assert.equal(seen.data.nodes.get("n1")?.extensions.color, undefined, "the colour was never in the surviving map");
-	assert.equal(baseSeenBy(base, d), base, "D's own maps hold every based key: the base is unchanged");
+	assert.equal(baseSeenBy(base, d, null), base, "D's own maps hold every based key: the base is unchanged");
 	const crdt = project(lost);
 	const m = mergeCanvasSides({ base: seen, disk: diskOf(withColor), crdt, limits: DEFAULT_MERGE_LIMITS });
 	assert.notEqual(m.kind, "conflict");
@@ -327,11 +327,38 @@ test("canvasMerge: a field whose map lost a concurrent create of the record is t
 	// A real removal leaves a deleted item for the key: the base keeps the field and the removal wins.
 	const removed = docOf(withColor);
 	applyCanvas(removed, null, ranked(plain));
-	assert.equal(baseSeenBy(base, removed), base);
+	assert.equal(baseSeenBy(base, removed, null), base);
 	const r = mergeCanvasSides({ base, disk: diskOf(withColor), crdt: project(removed), limits: DEFAULT_MERGE_LIMITS });
 	assert.equal((parseCanvas(r.projection.text).nodes.find((n) => n.id === "n1") as Obj).color, undefined, "a peer's removal still applies");
 	// A deleted item survives a snapshot round trip (the replica loaded from a checkpoint).
 	const reloaded = new Y.Doc();
 	Y.applyUpdate(reloaded, Y.encodeStateAsUpdate(removed));
-	assert.equal(baseSeenBy(base, reloaded), base);
+	assert.equal(baseSeenBy(base, reloaded, null), base);
+});
+
+test("canvasMerge: a record whose map a concurrent create replaced is a conflict where the values differ, not an unchanged disk (sweep seed 535856986)", () => {
+	const mine = canvasJson([textNode("n1", "mine"), textNode("n2", "same", 10)]);
+	const theirs = canvasJson([textNode("n1", "theirs"), textNode("n2", "same", 10)]);
+	// The lower client id loses a concurrent set of the key: D's maps are replaced by A's.
+	const make = (client: number, text: string): Y.Doc => {
+		const doc = new Y.Doc();
+		doc.clientID = client;
+		applyCanvas(doc, null, ranked(text));
+		return doc;
+	};
+	const d = make(1, mine);
+	const seen = Y.encodeStateVector(d);
+	const base = project(d).ranked;
+	const a = make(2, theirs);
+	Y.applyUpdate(d, Y.encodeStateAsUpdate(a));
+	assert.equal((nodeMap(d, "n1").get("text") as Y.Text).toString(), "theirs");
+	const kept = baseSeenBy(base, d, seen);
+	assert.equal(kept.data.nodes.has("n1"), false, "n1's surviving values are the other device's own");
+	assert.equal(kept.data.nodes.has("n2"), true, "the same values on both sides stay based");
+	assert.equal(mergeCanvasSides({ base: kept, disk: diskOf(mine), crdt: project(d), limits: DEFAULT_MERGE_LIMITS }).kind, "conflict");
+	// An edit made knowing the map is an edit: the base stays.
+	const e = make(1, mine);
+	const seenE = Y.encodeStateVector(e);
+	applyCanvas(e, null, ranked(theirs));
+	assert.equal(baseSeenBy(project(make(1, mine)).ranked, e, seenE).data.nodes.has("n1"), true);
 });

@@ -83,7 +83,7 @@ export const SIM_GRANT_DAILY_REGISTRATIONS = 20;
 export const SIM_GRANT_LIVE_DEVICES = 50;
 /** The server's inactivity retirement (vault/pairing.ts INACTIVITY_RETIRE_DAYS, identity-per-store §6.2). */
 export const SIM_INACTIVITY_RETIRE_DAYS = 90;
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 interface SimGrant {
 	/** Stable across rotations (the server's grantId). */

@@ -76,17 +76,24 @@ export function makeRanked(
  * 971197958: D's colour went with D's map, its synced base kept the colour, and the next merge read the CRDT's lack of
  * it as a removal). Such a field is dropped from the base, so the disk's value is a change of this side and is
  * set in the surviving map, as a per-field write. A record whose map has every based key is unchanged.
+ *
+ * The lost map took its field values with it as well. `seen` is the state vector of the doc when the base was taken: a
+ * record map newer than it that was created without knowledge of the one the base saw replaced that one, and the
+ * surviving values are the other device's own, not later edits. A record that differs there leaves the base: with
+ * different disk content it is a conflict (a copy keeps the disk's), instead of the disk's edit reading as unchanged
+ * and going with its map (sweep seed 535856986).
  */
-export function baseSeenBy(base: CanvasRanked, doc: Y.Doc): CanvasRanked {
+export function baseSeenBy(base: CanvasRanked, doc: Y.Doc, seen: Uint8Array | null): CanvasRanked {
 	const nodes = doc.getMap<unknown>("nodes");
 	const edges = doc.getMap<unknown>("edges");
 	let changed = false;
 	const nodeRanks = new Map(base.nodeRanks);
 	const edgeRanks = new Map(base.edgeRanks);
 	const unseen = (m: Y.Map<unknown>, key: string): boolean => !m._map.has(key);
+	const sv = seen === null ? null : Y.decodeStateVector(seen);
 	const prune = <T>(
 		map: Y.Map<unknown>, recs: ReadonlyMap<string, T>, ranks: Map<string, string>, json: (r: T) => Record<string, JsonValue>,
-		parse: (raw: Record<string, unknown>) => T | null,
+		parse: (raw: Record<string, unknown>) => T | null, live: (raw: Record<string, unknown>) => Record<string, JsonValue> | null,
 	): Map<string, T> => {
 		const out = new Map<string, T>();
 		for (const [id, rec] of recs) {
@@ -110,15 +117,45 @@ export function baseSeenBy(base: CanvasRanked, doc: Y.Doc): CanvasRanked {
 				ranks.delete(id);
 				changed = true;
 			}
+			if (sv !== null && lostMap(map, id, sv)) {
+				const now = live({ ...m.toJSON(), id });
+				if (now === null || Object.keys(j).some((k) => now[k] === undefined || canonicalJson(now[k]) !== canonicalJson(j[k]!))) {
+					ranks.delete(id);
+					changed = true;
+					continue;
+				}
+			}
 			const r = drop ? parse(j) : null;
 			if (r !== null) changed = true;
 			out.set(id, r ?? rec);
 		}
 		return out;
 	};
-	const n = prune(nodes, base.data.nodes, nodeRanks, (r) => ({ ...canvasNodeJson(r) }) as Record<string, JsonValue>, parseCanvasNode);
-	const e = prune(edges, base.data.edges, edgeRanks, (r) => ({ ...canvasEdgeJson(r) }) as Record<string, JsonValue>, parseCanvasEdge);
+	const n = prune(nodes, base.data.nodes, nodeRanks, (r) => ({ ...canvasNodeJson(r) }) as Record<string, JsonValue>, parseCanvasNode, (raw) => {
+		const r = parseCanvasNode(raw);
+		return r && ({ ...canvasNodeJson(r) } as Record<string, JsonValue>);
+	});
+	const e = prune(edges, base.data.edges, edgeRanks, (r) => ({ ...canvasEdgeJson(r) }) as Record<string, JsonValue>, parseCanvasEdge, (raw) => {
+		const r = parseCanvasEdge(raw);
+		return r && ({ ...canvasEdgeJson(r) } as Record<string, JsonValue>);
+	});
 	return changed ? makeRanked(Object.assign(Object.create(null) as Record<string, JsonValue>, base.data.rootFields), n, nodeRanks, e, edgeRanks) : base;
+}
+
+/** The record map at `id` came after the doc state `sv` and was created without knowing the one `sv` held, which it replaced. */
+function lostMap(map: Y.Map<unknown>, id: string, sv: ReadonlyMap<number, number>): boolean {
+	const known = (x: { readonly client: number; readonly clock: number }): boolean => x.clock < (sv.get(x.client) ?? 0);
+	const chain: Y.Item[] = [];
+	for (let item = map._map.get(id) ?? null; item !== null; item = item.left) chain.push(item);
+	if (chain.length === 0 || known(chain[0]!.id)) return false;
+	if (!chain.some((x) => known(x.id))) return false;
+	// Its origins lead to what its author knew under the key.
+	for (let o = chain[0]!.origin; o !== null;) {
+		if (known(o)) return false;
+		const { client, clock } = o;
+		o = chain.find((x) => x.id.client === client && clock >= x.id.clock && clock < x.id.clock + x.length)?.origin ?? null;
+	}
+	return true;
 }
 
 /**

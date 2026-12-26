@@ -22,6 +22,7 @@ import type { LocalObservation } from "../../protocol/messages";
 import { Ctx, type ReconcilerDeps } from "./context";
 import type { Env } from "./diskJobs";
 import { resumeIntents } from "./intents";
+import { applyKeptRenames } from "./keptRenames";
 import { applyOwnFold } from "./ownFold";
 import type { OwnFoldEvent } from "./deps";
 import { runPlan, type RunReport } from "./runner";
@@ -165,6 +166,7 @@ export class Reconciler {
 		const openIntents = await resumeIntents(this.env);
 		await this.scan.hashPending();
 		await recoverTempNames(this.env);
+		await applyKeptRenames(ctx);
 		await ctx.log.warmTextHashes();
 		// S1 for own ops that folded up to now, the awaits above included. Nothing may await between the last
 		// drain and the view read: a plan that sees a folded own op before its S1 update writes S from the new
@@ -274,6 +276,7 @@ export class Reconciler {
 	 */
 	async mergeStrandedEdits(): Promise<number> {
 		const { ctx } = this;
+		await applyKeptRenames(ctx);
 		await ctx.log.warmTextHashes();
 		const view = ctx.log.view();
 		const synced = [...ctx.store.synced.values()];

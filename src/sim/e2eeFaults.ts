@@ -64,6 +64,8 @@ const SNAPSHOT_RING = 12;
 const KEEPER_TICK_MS = 1_000;
 const RESCAN_MS = 20_000;
 const JOIN_WAIT_MS = 60_000;
+/** Keeper ticks between two returns of the joining device's user to the app. */
+const JOIN_RETRY_TICKS = 10;
 
 export interface E2eeFaultStats {
 	rolls: { won: number; lost: number; pending: number; failed: number; skipped: number };
@@ -239,7 +241,11 @@ export class E2eeFaults {
 				const last = this.scannedAt.get(i);
 				if (last !== undefined && now - last < RESCAN_MS) continue;
 				this.scannedAt.set(i, now);
-				if (await this.qrFromBest(i)) this.stats.rekeys++;
+				// A scan that did not open the device: every key a device can show is older than what this one waits for (the
+				// newest epoch's keys were all lost, and a device that missed the revoke still shows its own; soak seed
+				// 2003541471). Then the user enters the recovery key written down at the revoke.
+				if (last !== undefined && await this.rkInstall(i, true)) this.stats.rkRekeys++;
+				else if (await this.qrFromBest(i)) this.stats.rekeys++;
 				else if (await this.rkInstall(i)) this.stats.rkRekeys++;
 			}
 			if (this.healing) for (let i = 0; i < this.devs.length; i++) if (!this.isDown(i)) await this.releaseForged(i);
@@ -305,9 +311,9 @@ export class E2eeFaults {
 		return false;
 	}
 
-	/** No device can show a QR (all key-missing or down): the user enters a recovery key, newest first. */
-	private async rkInstall(i: number): Promise<boolean> {
-		if (this.devs.some((d, j) => j !== i && !this.isDown(j) && keyMissing(d) === null && storedEpochs(d).length > 0)) return false;
+	/** No device can show a QR (all key-missing or down), or a scan did not help: the user enters a recovery key, newest first. */
+	private async rkInstall(i: number, scanned = false): Promise<boolean> {
+		if (!scanned && this.devs.some((d, j) => j !== i && !this.isDown(j) && keyMissing(d) === null && storedEpochs(d).length > 0)) return false;
 		for (const make of this.rks) {
 			const rk = make();
 			try {
@@ -414,8 +420,16 @@ export class E2eeFaults {
 			relay.unhideFrom(j.deviceId, KEYRING_STREAM);
 			// The k rows it missed are not pushed again: a reconnect reads `k` (the user retries the link).
 			relay.dropSession(j.deviceId, 1006);
+			// After an epoch reset `k` is empty until a keyed device is back to re-publish it (§11.5, checked in check()):
+			// there is nothing to show before that (soak seed 1698683741).
+			while (relay.rows(KEYRING_STREAM, { includeGc: true }).length === 0 && !this.stopped) await this.clock.sleep(KEEPER_TICK_MS, "sim-join");
 			const t1 = this.clock.monotonic();
-			while (keyMissing(j) !== "encrypted-vault" && this.clock.monotonic() - t1 < JOIN_WAIT_MS) await this.clock.sleep(KEEPER_TICK_MS, "sim-join");
+			for (let n = 1; keyMissing(j) !== "encrypted-vault" && this.clock.monotonic() - t1 < JOIN_WAIT_MS; n++) {
+				await this.clock.sleep(KEEPER_TICK_MS, "sim-join");
+				// The user comes back to the app now and then: a reader whose reads failed for a while (httpFail) is minutes
+				// deep in its backoff, past this wait (soak seed 1240702483).
+				if (n % JOIN_RETRY_TICKS === 0) j.platform.emit("visible");
+			}
 			if (keyMissing(j) === "encrypted-vault") this.stats.joins.encryptedVault++;
 			else bad(`not key-missing encrypted-vault once k is shown (phase ${lastStatus(j)?.phase ?? "none"}, ${e2eeOf(j)?.keyMissing ?? "-"})`);
 			check("k shown");

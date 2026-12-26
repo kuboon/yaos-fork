@@ -27,6 +27,7 @@ import { pathKey } from "../../core/paths/pathKey";
 import type { EnginePorts } from "../../ports";
 import type { BlobPort } from "../../ports/blob";
 import { findKnownEpoch, storeDbs, storedKeyringRecords } from "./knownEpoch";
+import { keepRenames, markMissing } from "./offlineFiles";
 import { deleteLegacyDbs, deleteStoreDbs, IdentityRefused, needsRepair, readStoreIdentity, registerPending, resolveStoreIdentity, type ResolveDeps, type ResolvedIdentity } from "./storeIdentity";
 import type { IdentityPort, RegisterRefusal, StoreCredentials } from "../../ports/identity";
 import { isStorageError } from "../../ports/storage";
@@ -100,6 +101,8 @@ export function createEngine(transport: EngineTransport, options: CreateEngineOp
 }
 
 const MAX_REPLAY_EVENTS = 20_000;
+/** With no runtime: how long files settle (an editor's delete + create is one save) before missing ones are marked. */
+const MISSING_SETTLE_MS = 2_000;
 /** Cap of the runtime start retry backoff (startRetryMs doubling): a vault that cannot start costs ~12 tries an hour. */
 export const START_RETRY_MAX_MS = 5 * 60_000;
 /** A revoked store's successor registration refused for a passing reason: tried again no sooner than this. */
@@ -129,6 +132,9 @@ export class ComposedEngine {
 	private eventsSince: VaultEvent[] = [];
 	/** Rename events of `eventsSince` no runtime got (none ran): the next runtime observes them. */
 	private unobserved = new Set<VaultEvent>();
+	/** Writes of what no runtime saw to the store (offlineFiles.ts), in order; a runtime starts after them. */
+	private keeping: Promise<void> = Promise.resolve();
+	private missingTimer: number | null = null;
 	/** Renames the stopped runtime observed and had not used (its ctx.renames), for the next runtime. */
 	private carried: ObservedRename[] = [];
 	private retryTimer: number | null = null;
@@ -192,6 +198,7 @@ export class ComposedEngine {
 		for (const off of this.offs) off();
 		if (this.retryTimer !== null && this.ports) this.ports.clock.clearTimer(this.retryTimer);
 		if (this.replaceTimer !== null && this.ports) this.ports.clock.clearTimer(this.replaceTimer);
+		if (this.missingTimer !== null && this.ports) this.ports.clock.clearTimer(this.missingTimer);
 		const rt = this.rt;
 		this.rt = null;
 		if (crash) this.link.close();
@@ -298,6 +305,7 @@ export class ComposedEngine {
 			const config = this.config!;
 			const ports = this.gate!.writerPorts(this.ports!);
 			const startedAt = ports.clock.monotonic();
+			await this.keeping;
 			try {
 				const start = async () => {
 					const identity = await this.resolveIdentity();
@@ -328,6 +336,7 @@ export class ComposedEngine {
 					return null;
 				}
 				this.rt = rt;
+				void this.boundDisk.resumeCopies(rt).catch((e: unknown) => this.log(`resume conflict copies: ${String(e)}`));
 				this.startFailures = 0;
 				// §2.4 point 4: main records the store as its install's lineage `current`.
 				this.link.post({ t: "storeIdentity", deviceId: identity.creds.deviceId, retireKey: identity.creds.retireKey });
@@ -686,6 +695,38 @@ export class ComposedEngine {
 		}
 	}
 
+	/** No runtime runs: the renames go to the store, where the next one finds them (EpochBases.renames), a killed app's too. */
+	private keepUnobserved(events: readonly VaultEvent[]): void {
+		const { ports, config } = this;
+		const renames = events.filter((e) => e.t === "rename");
+		if (!ports || !config || renames.length === 0) return;
+		const atMs = ports.clock.now();
+		this.keeping = this.keeping.then(async () => {
+			// Stored, a rename is not observed again from memory: once more, it would move the file now at its source.
+			if (await keepRenames(ports.storage, config.vaultId, config.installKey, renames.map((e) => ({ from: e.from, to: e.to, atMs })))) for (const e of renames) this.unobserved.delete(e);
+		}).catch((e) => this.log(`renames not stored: ${e instanceof Error ? e.message : String(e)}`));
+	}
+
+	/** No runtime runs: once the files are still, the records whose file is missing are marked (markMissing). */
+	private noteMissing(): void {
+		const { ports, config } = this;
+		if (!ports || !config || this.missingTimer !== null) return;
+		this.missingTimer = ports.clock.setTimer(MISSING_SETTLE_MS, () => {
+			this.missingTimer = null;
+			if (this.rt || this.starting || this.disposed || !this.listing) return;
+			const present = new Set(this.listing.map((o) => pathKey(o.stat.path)));
+			for (const e of this.eventsSince) {
+				if (e.t === "rename") present.delete(pathKey(e.from));
+				if (e.t === "delete") present.delete(pathKey(e.path));
+				else present.add(pathKey(e.t === "rename" ? e.to : e.path));
+			}
+			this.keeping = this.keeping.then(async () => {
+				const n = await markMissing(ports.storage, config.vaultId, config.installKey, present);
+				if (n > 0) this.log(`${n} synced file(s) gone while no runtime runs`);
+			}).catch((e) => this.log(`missing files not stored: ${e instanceof Error ? e.message : String(e)}`));
+		});
+	}
+
 	private async dispatch(m: Exclude<MainToEngine, { t: "ping" | "result" | "error" | "init" }>): Promise<void> {
 		const rt = this.rt;
 		switch (m.t) {
@@ -716,11 +757,16 @@ export class ComposedEngine {
 				return;
 			case "observations":
 				this.recordListing(m.chunk, m.complete);
+				if (m.complete && !rt && !this.starting) this.noteMissing();
 				if (rt) await rt.observations(m.chunk, m.complete);
 				this.answer(m.rid, { t: "ok" });
 				return;
 			case "vaultEvents":
 				this.recordEvents(m.events, rt !== null);
+				if (!rt && !this.starting) {
+					this.keepUnobserved(m.events);
+					this.noteMissing();
+				}
 				for (const e of m.events) if (e.t === "rename") this.bound.followRename(pathKey(e.from), e.to, pathKey);
 				if (m.events.some((e) => e.t === "rename")) rt?.viewsMoved();
 				rt?.vaultEvents(m.events);

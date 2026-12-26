@@ -299,6 +299,8 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 	};
 	const baseBodySeq = (r: RemoteEntry): Seq => (r.kind === "blob" ? 0 : ctx.bodyAppliedSeq.get(r.docId) ?? r.body?.version.remoteSeq ?? 0);
 	const hasRestoreDuty = (id: DocId): boolean => ctx.restoreDuty.has(id) || input.docsWithPendingBody.has(id);
+	/** The entry's blob is this device's own setBlob, not folded yet: its rev is the overlay's pseudo-seq. */
+	const ownBlobPending = (r: RemoteEntry): boolean => r.pendingLocal && r.blob !== null && r.blob.rev > input.nsCoversSeq;
 	const waitOp = (docId: DocId, reason: Extract<PlannerOp, { op: "wait" }>["reason"]): PlannerOp => ({ op: "wait", docId, reason });
 	const drop = (docId: DocId): PlannerOp => ({ op: "syncedDrop", docId });
 	const isTaken = (key: PathKey): boolean => input.local.has(key) || input.remoteByPathKey.has(key) || reserved.has(key);
@@ -329,6 +331,17 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 		const away = renamedAway(input.renames, s.pathKey, pk);
 		return away !== null && pk(away.to) !== key;
 	};
+	/**
+	 * Two records at one path: `s`'s file went missing and another live doc was written there meanwhile. The file is the
+	 * doc's whose remote path it is, not `s`'s, whose doc was deleted or moved: read as an edit of the deleted doc, that
+	 * doc was restored onto the other one's file and its content replaced the other's (sweep seed 465624936).
+	 */
+	const othersFile = (s: SyncedEntry, r: RemoteEntry | undefined): boolean => {
+		if (r !== undefined && r.state === "live" && r.pathKey === s.pathKey) return false;
+		const id = input.remoteByPathKey.get(s.pathKey);
+		const o = id === undefined || id === s.docId ? undefined : input.synced.get(id);
+		return o !== undefined && !o.fileGone && o.pathKey === s.pathKey && input.remote.get(o.docId)?.state === "live";
+	};
 	const localFor = (s: SyncedEntry, r: RemoteEntry | undefined): { l: LocalEntry | undefined; atRemote: boolean } => {
 		// A decided delete (fileGone) covers the file at S's path only. A file at the doc's remote path is its
 		// own: the doc moved there (an own rename inference could not catch offline, sim heavy seed 22). Unless
@@ -339,7 +352,7 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 		// rename took it, and one at the remote path is another, a note created there (soak 1307815726 #30: offline,
 		// C renamed the canvas away while a peer moved the doc to c0, then created a new c0; the new canvas was merged
 		// into the doc over a peer's edits, and the renamed file became a doc of its own).
-		const l = s.fileGone ? undefined : input.local.get(s.pathKey);
+		const l = s.fileGone || othersFile(s, r) ? undefined : input.local.get(s.pathKey);
 		const movable = r !== undefined && r.state === "live" && r.pathKey !== s.pathKey && !syncedByKey.has(r.pathKey) && !arrivedElsewhere(r.pathKey, s)
 			&& !renamedElsewhere(s, r.pathKey);
 		const atR = movable ? input.local.get(r.pathKey) : undefined;
@@ -350,15 +363,16 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 	};
 	/**
 	 * S is behind a move of the doc (an S restored from a mirror older than the move, after an IDB loss): the file at
-	 * the doc's remote path holds S's bytes, which are still the doc's current ones, and the file at S's path holds
-	 * other bytes. The doc's file is the one at the remote path; the other is a new file (another doc's, which took
+	 * the doc's remote path holds S's bytes, which are still the doc's current
+	 * ones as far as known here (its body may not be here yet: sweep seed 397754476, where the file held the only copy
+	 * of a create lost with the store), and the file at S's path holds other bytes. The doc's file is the one at the remote path; the other is a new file (another doc's, which took
 	 * S's old path). Taking the file at S's path instead trashed the doc's own file as a copy (`ownCopyAt`) and
 	 * pushed the other file's bytes as an edit of the doc (sim seed 630 F DEV3, production checkpoints: B's
 	 * attachment got C's bytes at the same path).
 	 */
 	const ownBytesAt = (s: SyncedEntry, r: RemoteEntry, l: LocalEntry, atR: LocalEntry): boolean =>
 		!atR.excluded && atR.kind === s.kind && l.hash !== null && atR.hash !== null &&
-		atR.hash === s.contentHash && l.hash !== s.contentHash && remoteHash(r) === s.contentHash;
+		atR.hash === s.contentHash && l.hash !== s.contentHash && (remoteHash(r) ?? s.contentHash) === s.contentHash;
 
 	// ---- remote moves into occupied paths ---------------------------------------
 	// A file at a live remote entry's path is that doc's, unless the doc is synced at another path and its file is
@@ -446,6 +460,30 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 		for (const rn of inferRenames(reoccupied, freshLocal.filter((l) => !used.has(l.pathKey)), input.renames, false, pk)) {
 			inferred.set(rn.docId, rn);
 			movedAway.add(rn.docId);
+		}
+	}
+	// Observed renames onto a path a synced doc's file just left by its own observed rename (n5 -> n2, then n0 -> n5):
+	// the file there is the renamed doc's. Its path has a synced record, so it is not in freshLocal, and unpaired the
+	// doc was deleted and its file, once the path was free, created as another doc. A chain settles one link per round;
+	// a cycle of renames has no first link and stays with its paths. Each link's nsRename goes out after the one that
+	// frees its target, or the fold suffixes it.
+	const renameRank = new Map<DocId, number>();
+	for (let freed = new Set([...movedAway].map((id) => input.synced.get(id)!.pathKey)), rank = 1; freed.size > 0; rank++) {
+		const onto = inScopeLocal.filter((l) => !l.excluded && freed.has(l.pathKey));
+		const rest = docIds.flatMap((id): SyncedEntry[] => {
+			const s = input.synced.get(id);
+			const r = input.remote.get(id);
+			if (!s || inferred.has(id) || !r || r.state !== "live") return [];
+			return !input.local.has(s.pathKey) || (!s.fileGone && renamedFrom.has(s.pathKey)) ? [s] : [];
+		});
+		freed = new Set();
+		for (const rn of inferRenames(rest, onto, input.renames, false, pk)) {
+			inferred.set(rn.docId, rn);
+			renameRank.set(rn.docId, rank);
+			const key = input.synced.get(rn.docId)!.pathKey;
+			if (!input.local.has(key)) continue;
+			movedAway.add(rn.docId);
+			freed.add(key);
 		}
 	}
 	// Observed renames onto the path of a remote doc never materialized here (no synced record): the file there
@@ -547,6 +585,9 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 			if (r.pendingLocal) return { ...none, ops: putPath() };
 			return { ...none, ops: [putFull({ contentHash: lHash, blobRev: rb.rev })] };
 		}
+		// `rb` is this device's own setBlob, not folded yet, and no other device's change: fetched, it would undo the
+		// user's revert of the file.
+		if (ownBlobPending(r)) return { ...none, ops: [waitOp(docId, "pending-ns"), ...putPath()] };
 		if (Rc && !Lc) {
 			const shrinking = isShrinkingOverwrite(input.brake, l.size, rb.size);
 			return {
@@ -578,18 +619,33 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 	};
 
 	// ---- rows --------------------------------------------------------------------
-	const pruned = (s: SyncedEntry, l: LocalEntry | undefined, prefix: PlannerOp[]): void => {
+	const pruned = (s: SyncedEntry, own: LocalEntry | undefined, prefix: PlannerOp[]): void => {
 		// Before ns is ready a missing entry may just not be read yet (fresh DB after a wipe): keep S, it carries
 		// the doc identity an observed rename of this file still needs.
 		if (!ctx.nsReady) return push(prefix);
+		const holder = input.remoteByPathKey.get(s.pathKey);
+		const held = holder !== undefined && holder !== s.docId && input.synced.get(holder)?.pathKey === s.pathKey;
+		const l = own ?? (held ? input.local.get(s.pathKey) : undefined);
 		if (!l) return push([...prefix, drop(s.docId)]);
+		// The re-create takes the file's bytes: a replica ahead of what the file was synced at (own edits a bound
+		// editor never saved before a crash, rows from elsewhere) is merged into the file first, under the old id,
+		// and the next pass creates anew from the merged file (sim smallPrune storm seed 200: an unsaved bound edit
+		// lost to a re-create from the file).
+		// The same before the file goes to the doc that owns its path: the frames of a pruned alias are the only copy of
+		// what was typed into an editor bound to it (planSynced, a merged alias).
+		const replica = s.kind === "blob" ? undefined : ctx.prunedBody.get(s.docId);
+		const mergeFirst: PlannerOp | null = replica && !versionEq(replica, s.bodyVersion) && (l.kind === "markdown" || l.kind === "canvas") && l.kind === s.kind
+			? { op: "reconcileContent", docId: s.docId, path: l.path, kind: l.kind, hasBase: s.hasBase } : null;
 		// The file is a live doc's: that doc's synced record sits at the path, or the doc there holds these bytes. A
 		// trash would delete it (its planner row reads the file as gone: nsDelete), and a re-create would duplicate
-		// it. Drop S only; the live doc keeps (or, next pass, adopts) the file (sim seed 222: the own create, folded
+		// it. Only S goes; the live doc keeps (or, next pass, adopts) the file (sim seed 222: the own create, folded
 		// as replay-duplicate, had a twin create of the same file from before an IDB wipe that did fold).
-		const holder = input.remoteByPathKey.get(s.pathKey);
-		if (holder !== undefined && holder !== s.docId && (input.synced.get(holder)?.pathKey === s.pathKey || mergesIntoOwner(l))) {
-			return push([...prefix, drop(s.docId)]);
+		if (holder !== undefined && holder !== s.docId && (held || mergesIntoOwner(l))) {
+			if (mergeFirst) return push([...prefix, mergeFirst]);
+			// A rebind, as for a merged alias not pruned yet: views bound to the dead doc re-open on the file's doc. Dropped
+			// alone, they stayed on it, and what the user typed there reached no file (sweep seed 465625226).
+			if (!input.synced.has(holder)) handled.add(holder);
+			return push([...prefix, { op: "rebind", fromDocId: s.docId, toDocId: holder, path: l.path }]);
 		}
 		// A prune removes only an entry the fold held (created, then deleted or merged): nsTouchSeq 0 says this
 		// device never saw the doc committed (an own create still waits for S1 to stamp the fold's seq). Its absence
@@ -605,14 +661,7 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 			return push([...prefix, { op: "diskTrash", docId: s.docId, path: l.path, expect: { t: "hash", hash: s.contentHash } }, drop(s.docId)],
 				"diskTrash", brakeKey("diskTrash", s.docId, l.path, s.contentHash), l.path);
 		}
-		// The re-create takes the file's bytes: a replica ahead of what the file was synced at (own edits a bound
-		// editor never saved before a crash, rows from elsewhere) is merged into the file first, under the old id,
-		// and the next pass creates anew from the merged file (sim smallPrune storm seed 200: an unsaved bound edit
-		// lost to a re-create from the file).
-		const replica = s.kind === "blob" ? undefined : ctx.prunedBody.get(s.docId);
-		if (replica && !versionEq(replica, s.bodyVersion) && (l.kind === "markdown" || l.kind === "canvas") && l.kind === s.kind) {
-			return push([...prefix, { op: "reconcileContent", docId: s.docId, path: l.path, kind: l.kind, hasBase: s.hasBase }]);
-		}
+		if (mergeFirst) return push([...prefix, mergeFirst]);
 		const id = takeFresh();
 		if (id === null) return push(prefix);
 		push([...prefix, { op: "nsCreate", docId: id, kind: l.kind, path: l.path, contentHash: l.hash!, size: l.size }, ...initialContent(id, l), drop(s.docId)]);
@@ -736,16 +785,31 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 		// frames (localOrder) never do: the user made those edits, and deleted the file knowing them. A bound editor's
 		// typing moves the version before Obsidian's save reaches S, so a delete right after typing would otherwise bring
 		// the file back (real Obsidian, dirty note deleted from the palette).
+		// A blob's own pending setBlob is not another device's edit either: its rev is known once it folded. Taken for one,
+		// the deleted attachment came back, recorded at the pseudo rev; a peer's setBlob that folded at that very seq then
+		// read as in sync, and the devices kept different bytes (sweep seed 94524624).
+		if (s.kind === "blob" && ownBlobPending(r)) return hold(waitOp(docId, "pending-ns"));
 		const Rc = s.kind === "blob" ? (r.blob?.rev ?? 0) !== s.blobRev : s.bodyVersion === null || r.body!.version.remoteSeq !== s.bodyVersion.remoteSeq;
 		if (Rc) {
+			// The doc's content is not here yet (an epoch reset's winner, its create's body still on the way): nothing says
+			// it was edited, and written now it is an empty file in place of the one the user deleted (sweep seed 243833690).
+			if (s.kind !== "blob" && !r.body!.hasContent && r.createHash !== EMPTY_CONTENT_HASH && !ctx.lostCreateBody.has(docId)) return hold(waitOp(docId, "body-empty"));
 			// Edit beats delete. A decided delete whose path holds a new file by now: the file merges into the doc
-			// after all (the next pass sees it as the doc's), there is no free path to restore the doc at.
+			// after all, there is no free path to restore the doc at. It is no edit of the deleted file: against that
+			// file's base, what it lacks read as removed, a peer's edit of the doc too (sweep seed 863461106). Without a
+			// base the doc keeps its text and the new file goes to a conflict copy. The deleted file's own bytes put back
+			// are the doc's file again (the next pass sees it so).
 			// Unless the file there is another doc's: renamed there by the user from elsewhere, or synced as another
 			// doc's (sim seed 703 F DEV3). The doc then waits for its path.
 			if (fileGone && r.pathKey === s.pathKey && input.local.has(s.pathKey)) {
 				const other = arrivedElsewhere(s.pathKey, s) || claimed.has(s.pathKey)
 					|| [...input.synced.values()].some((o) => o.docId !== docId && o.pathKey === s.pathKey && !o.fileGone);
-				return push(other ? prefix : [...prefix, { op: "syncedPut", entry: s }]);
+				const l2 = input.local.get(s.pathKey)!;
+				if (other || l2.excluded) return push(prefix);
+				if (l2.hash === null) return push([...prefix, { op: "needHash", path: l2.path }]);
+				if (s.kind === "blob" || l2.kind !== s.kind || l2.hash === s.contentHash) return push([...prefix, { op: "syncedPut", entry: s }]);
+				claimed.add(s.pathKey);
+				return push([...prefix, { op: "reconcileContent", docId, path: l2.path, kind: s.kind, hasBase: false, noBase: true }]);
 			}
 			return push([...prefix, { op: "diskMaterialize", docId, path: r.path, expect: { t: "absent" } }]);
 		}
@@ -1080,8 +1144,8 @@ export function planWith(input0: PlannerInput, options: Partial<PlannerContext> 
 		approval: input.brakeApproval,
 	});
 	return {
-		ops: orderOps(outcome.released.flatMap((u) => u.ops), pk),
-		held: orderOps(outcome.held.flatMap((u) => u.ops), pk),
+		ops: orderOps(outcome.released.flatMap((u) => u.ops), pk, renameRank),
+		held: orderOps(outcome.held.flatMap((u) => u.ops), pk, renameRank),
 		brake: outcome.report,
 		consumedDocIds: consumed,
 		...(keepRenames.length > 0 ? { keepRenames } : {}),

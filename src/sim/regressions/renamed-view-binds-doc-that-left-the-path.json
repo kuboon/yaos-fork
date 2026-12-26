@@ -1,0 +1,58 @@
+{
+	"seed": 413589178,
+	"config": {
+		"devices": 2,
+		"seed": 413589178
+	},
+	"minimizedPlan": [
+		{
+			"i": 6,
+			"gapMs": 1185,
+			"user": {
+				"t": "rename",
+				"dev": 1,
+				"file": 0.7215918065048754,
+				"name": 5
+			}
+		},
+		{
+			"i": 11,
+			"gapMs": 805,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.5141420876607299
+			}
+		},
+		{
+			"i": 23,
+			"gapMs": 157,
+			"user": {
+				"t": "rename",
+				"dev": 1,
+				"file": 0.2934332238510251,
+				"name": 2
+			}
+		},
+		{
+			"i": 24,
+			"gapMs": 34,
+			"user": {
+				"t": "rename",
+				"dev": 1,
+				"file": 0.6278195639606565,
+				"name": 5
+			}
+		}
+	],
+	"label": "413589178-2d-None",
+	"violations": [
+		"tokens: lost [Z.2] (seed on Z at step -1)",
+		"tokens: lost [A.8] (disk-external on A at step 8)",
+		"tokens: lost [A.21] (typed on A at step 21)",
+		"destroyed: [Z.2] was on A:notes/seed2.md (user) and is gone",
+		"destroyed: [A.8] was on A:notes/r5.md (external) and is gone",
+		"destroyed: [A.21] was on B:notes/r5.md (sync) and is gone"
+	],
+	"note": "host openDoc before the batched rename; chained observed renames"
+}

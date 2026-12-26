@@ -91,6 +91,9 @@ test("bindTarget: observed renames say whose file is at the path", () => {
 	// only the doc's own file renamed away (in memory, not yet on the record)
 	const away = fake([live("d1", "r.md")], [{ docId: "d1", path: "m/a.md", pathKey: "m/a.md" }], ["r.md", "n/a.md"], [{ from: "m/a.md", to: "n/a.md", atMs: 1 }]);
 	assert.equal(bindTarget(away, "r.md" as never), undefined);
+	// the same before the local tree has the target (its stat runs with the next pass: sweep seed 397754156)
+	const unlisted = fake([live("d1", "r.md")], [{ docId: "d1", path: "m/a.md", pathKey: "m/a.md" }], ["r.md"], [{ from: "m/a.md", to: "n/a.md", atMs: 1 }]);
+	assert.equal(bindTarget(unlisted, "r.md" as never), undefined);
 	// the doc's own file renamed onto the path: its own
 	const onto = fake([live("d1", "r.md")], [{ docId: "d1", path: "m/a.md", pathKey: "m/a.md" }], ["r.md"], [{ from: "m/a.md", to: "r.md", atMs: 1 }]);
 	assert.equal(bindTarget(onto, "r.md" as never)?.docId, "d1");

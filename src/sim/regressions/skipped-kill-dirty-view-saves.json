@@ -1,0 +1,182 @@
+{
+	"seed": 1820104210,
+	"config": {
+		"seed": 1820104210,
+		"devices": 5,
+		"steps": 305,
+		"faults": {
+			"engineCrash": 1.221,
+			"appCrash": 0,
+			"commitCrash": 0,
+			"idbWipe": 0,
+			"idbLost": 0,
+			"offline": 2.589,
+			"ioFail": 0,
+			"background": 1.408,
+			"socketDrop": 4.953,
+			"relayRestart": 0,
+			"relayDrain": 0.67,
+			"httpFail": 1.445,
+			"dailyLimit": 0.173,
+			"epochReset": 0.624,
+			"clockSkew": 0,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 8.949,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.226
+	},
+	"minimizedPlan": [
+		{
+			"i": 277,
+			"gapMs": 1447,
+			"user": {
+				"t": "deleteToken",
+				"dev": 4,
+				"view": 0.772060607559979,
+				"pick": 0.1813515170942992
+			}
+		},
+		{
+			"i": 278,
+			"gapMs": 1405,
+			"user": {
+				"t": "open",
+				"dev": 4,
+				"file": 0.40862381272017956
+			}
+		},
+		{
+			"i": 289,
+			"gapMs": 613,
+			"fault": {
+				"t": "httpFail",
+				"durationMs": 27657
+			}
+		},
+		{
+			"i": 291,
+			"gapMs": 479,
+			"user": {
+				"t": "deleteToken",
+				"dev": 4,
+				"view": 0.557293527526781,
+				"pick": 0.8369952868670225
+			}
+		},
+		{
+			"i": 292,
+			"gapMs": 865,
+			"user": {
+				"t": "type",
+				"dev": 4,
+				"view": 0.58695238083601,
+				"pos": 0.25641953363083303,
+				"nl": false
+			}
+		},
+		{
+			"i": 293,
+			"gapMs": 178,
+			"user": {
+				"t": "close",
+				"dev": 1,
+				"view": 0.1892053079791367
+			}
+		},
+		{
+			"i": 294,
+			"gapMs": 342,
+			"fault": {
+				"t": "suspendKill",
+				"dev": 4,
+				"event": "pagehide",
+				"budget": 3,
+				"save": "lost",
+				"downMs": 1832,
+				"durationMs": 19140
+			}
+		},
+		{
+			"i": 296,
+			"gapMs": 1294,
+			"user": {
+				"t": "type",
+				"dev": 3,
+				"view": 0.2864889537449926,
+				"pos": 0.5045581753365695,
+				"nl": false
+			}
+		},
+		{
+			"i": 297,
+			"gapMs": 1405,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.5521636193152517,
+				"pos": 0.12332984432578087,
+				"by": "user"
+			}
+		},
+		{
+			"i": 298,
+			"gapMs": 361,
+			"fault": {
+				"t": "engineCrash",
+				"dev": 4
+			}
+		},
+		{
+			"i": 461,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 1,
+				"file": 0,
+				"key": 1,
+				"del": false
+			}
+		}
+	],
+	"masterSeed": 826600774,
+	"label": "SUSPEND_FAULTS[9] long d5 s305",
+	"violations": [
+		{
+			"inv": "clean",
+			"detail": "no quiescence within 600000ms: E dirty view"
+		},
+		{
+			"inv": "convergence",
+			"detail": "notes/r0.md differs: A=\" [A.123] [A.128][E.292]  [E.189]  \\n[C.134] [A.53][A.78]  \\n[D.135] \" E=\" [A.123] [A.128] [E.189]  \\n[C.134] [A.53][A.78] [A.131] \\n[D.135] \""
+		},
+		{
+			"inv": "convergence",
+			"detail": "E: body replica of notes/r0.md=\" [A.123] [A.128][E.292]  [E.189]  \\n[C.134] [A.53][A.78]  \\n[D.135] \" disk=\" [A.123] [A.128] [E.189]  \\n[C.134] [A.53][A.78] [A.131] \\n[D.135] \""
+		},
+		{
+			"inv": "clean",
+			"detail": "E: view 3 (notes/r0.md) still dirty"
+		},
+		{
+			"inv": "clean",
+			"detail": "E: view 3 buffer \" [A.123] [A.128][E.292]  [E.189]  \\n[C.134] [A.53][A.78]  \\n[D.135] \" != disk \" [A.123] [A.128] [E.189]  \\n[C.134] [A.53][A.78] [A.131] \\n[D.135] \""
+		}
+	],
+	"note": "suspendKill model"
+}
