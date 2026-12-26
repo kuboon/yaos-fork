@@ -325,6 +325,11 @@ export class VaultRuntime {
 				this.mirror.markDirty(); // the mirror takes them at once (SyncedMirror.moves)
 				void this.mirror.flush();
 			},
+			forgetRenamesFrom: async (keys) => {
+				if ((await bases.forget(keys)) === 0) return;
+				this.mirror.markDirty();
+				void this.mirror.flush();
+			},
 			boundSavedText: (docId, text) => {
 				const b = o.engine.bound.get(docId);
 				return b !== undefined && (text === b.diskText || b.candidates.includes(text));
