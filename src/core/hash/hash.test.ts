@@ -153,22 +153,29 @@ test("canvas ranks", () => {
 	assert.equal(re.rebalanced, false);
 	assert.equal(re.ranks.get("a"), ranks.get("a"));
 	assert.ok(re.ranks.get("x")! > ranks.get("a")! && re.ranks.get("x")! < ranks.get("b")!);
-	// Repeated "send to back": each new first record halves the gap below the old one until none is left, and the
-	// whole order is re-ranked from scratch, in the desired order.
+	// Repeated "send to back": each new first record halves the gap below the old one until none is left; then only
+	// the records at the used-up end are re-ranked, never the whole order.
 	let order = ["a", "b", "c"];
 	let cur: Map<string, string> = ranks;
-	let rebalances = 0;
-	for (let i = 0; i < 12; i++) {
+	for (let i = 0; i < 40; i++) {
 		order = [`s${i}`, ...order];
 		const r = reconcileCanvasRanks(order, cur);
-		if (r.rebalanced) {
-			rebalances++;
-			assert.deepEqual(r.ranks, initialCanvasRanks(order));
-		}
+		assert.equal(r.rebalanced, false);
 		cur = r.ranks;
 		assert.deepEqual([...cur.entries()].sort((x, y) => (x[1] < y[1] ? -1 : 1)).map(([id]) => id), order);
+		for (const id of ["a", "b", "c"]) assert.equal(cur.get(id), ranks.get(id));
 	}
-	assert.equal(rebalances, 1, "ten halvings of the first gap, then one rebalance");
+	assert.equal(reconcileCanvasRanks(["x", "a"], new Map([["a", "0000001!"]])).rebalanced, true, "a malformed rank: from scratch");
 	assert.equal(rankBetween("0000001!", null), null, "a malformed rank allocates nothing");
 	assert.equal(rankBetween(null, "zzzzzzzzzzzz"), null, "a rank past 2^53 allocates nothing");
+});
+
+test("canvas ranks: two nodes with equal ranks are parted without re-ranking the others (soak seed 182905985)", () => {
+	// Two devices each appended a node after b (p, q: equal ranks); q is moved behind p.
+	const base = initialCanvasRanks(["a", "b", "q", "z"]);
+	const cur = new Map([...base, ["p", base.get("q")!]]);
+	const r = reconcileCanvasRanks(["a", "b", "q", "p", "z"], cur);
+	assert.equal(r.rebalanced, false);
+	for (const id of ["a", "b", "z"]) assert.equal(r.ranks.get(id), base.get(id), id);
+	assert.deepEqual([...r.ranks].sort((x, y) => (x[1] < y[1] ? -1 : 1)).map(([id]) => id), ["a", "b", "q", "p", "z"]);
 });

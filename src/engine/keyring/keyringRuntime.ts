@@ -324,6 +324,14 @@ export class KeyringRuntime {
 		return true;
 	}
 
+	/**
+	 * The relay restarted and lost what it had not committed (relay-wire: STREAM_RESEND): own records without a receipt
+	 * go again on this session, or a roll, or a revoke, waited for the next one (soak seed 1969812005).
+	 */
+	onResend(): void {
+		for (const [cfid, bytes] of [...this.unreceipted]) if (this.flow?.cfid !== cfid || this.flow.seq === null) this.send(cfid, bytes);
+	}
+
 	/** Session closed: re-publishes are recomputed next session; the own record is resent after the `k` read. */
 	onClosed(): void {
 		this.onWire.clear();

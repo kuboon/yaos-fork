@@ -82,6 +82,32 @@ export interface CanvasRankMap {
 	entries(): Iterable<[string, string]>;
 }
 
+/**
+ * Ranks for the unranked run of `ids` starting at `index` when its neighbours leave no room (equal ranks: two devices
+ * appended a node each, or a gap used up): the kept ranks after the run are given up one by one until the run fits,
+ * then all of it is spread evenly. Re-ranking the whole list instead wrote over a concurrent reorder of nodes far from
+ * the run (soak seed 182905985). False: no room at all.
+ */
+function spreadRun(ids: readonly string[], index: number, before: string | null, ranks: Map<string, string>): boolean {
+	const low = before === null ? 0 : decodeInteger(before);
+	if (low === null) return false;
+	let end = index;
+	let high: number | null = null;
+	for (; end < ids.length; end++) {
+		const kept = ranks.get(ids[end]!);
+		if (kept === undefined) continue;
+		high = decodeInteger(kept);
+		if (high === null) return false;
+		if (high - low > end - index) break;
+		high = null;
+	}
+	const count = end - index;
+	if (high === null && low > Number.MAX_SAFE_INTEGER - DEFAULT_STEP * count) return false;
+	const step = high === null ? DEFAULT_STEP : (high - low) / (count + 1);
+	for (let i = 0; i < count; i++) ranks.set(ids[index + i]!, encodeInteger(low + Math.floor(step * (i + 1))));
+	return true;
+}
+
 /** Keep the ranks of the longest already-ordered subsequence; allocate between neighbours for the rest. */
 export function reconcileCanvasRanks(desiredIds: readonly string[], existing: CanvasRankMap): ReconcileRanksResult {
 	const desired = new Set(desiredIds);
@@ -112,8 +138,8 @@ export function reconcileCanvasRanks(desiredIds: readonly string[], existing: Ca
 			if (candidate !== undefined) { after = candidate; break; }
 		}
 		const allocated = rankBetween(before, after);
-		if (allocated === null) return { ranks: initialCanvasRanks(desiredIds), rebalanced: true };
-		ranks.set(id, allocated);
+		if (allocated !== null) ranks.set(id, allocated);
+		else if (!spreadRun(desiredIds, index, before, ranks)) return { ranks: initialCanvasRanks(desiredIds), rebalanced: true };
 	}
 	return { ranks, rebalanced: false };
 }

@@ -105,7 +105,8 @@ export async function fetchAndWrite(env: Env, docId: DocId, path: VaultPath, has
 	if (old && isShrinkingOverwrite(ctx.brake, old.size, out.stat.size)) ctx.noteDestructive("overwrite");
 	const r = ctx.remote(docId);
 	const s = ctx.synced(docId);
-	const blobRev = r?.blob && r.blob.hash === hash ? r.blob.rev : (s?.blobRev ?? 0);
+	// A pending own op's rev is a pseudo-seq (another setBlob may fold at it): recorded once committed.
+	const blobRev = r?.blob && r.blob.hash === hash && !r.pendingLocal ? r.blob.rev : (s?.blobRev ?? 0);
 	const entry = ctx.record({
 		docId, path, pathKey: ctx.pk(path), kind: "blob", contentHash: hash, fingerprint: out.fingerprint, size: out.stat.size, mtimeMs: out.stat.mtimeMs,
 		bodyVersion: null, blobRev, nsTouchSeq: ctx.touchSeq(docId), hasBase: false,

@@ -412,6 +412,8 @@ export interface BaseTextRecord {
 	/** deflate-raw (fflate) of the UTF-8 text. */
 	readonly deflated: Uint8Array;
 	readonly chars: number;
+	/** Canvas: the state vector of the doc the base was taken from (canvasDoc.baseSeenBy). Absent = not known. */
+	readonly seen?: Uint8Array;
 }
 
 // ---------------------------------------------------------------------------
@@ -451,7 +453,9 @@ export interface LocalTreeRecord {
 export interface IntentRecord {
 	readonly id: string;
 	readonly docId: DocId | null;
-	readonly kind: "conflict-copy" | "loser-rename" | "rebind" | "keep-both-blob" | "epoch-migration";
+	readonly kind: "conflict-copy" | "bound-copy" | "loser-rename" | "rebind" | "keep-both-blob" | "epoch-migration";
+	/** bound-copy: the text to write (compose/boundDisk.ts). Until the copy is on disk nothing else holds it. */
+	readonly text?: string;
 	/** Content hash being preserved / moved; used to dedupe after a crash. */
 	readonly subjectHash: ContentHash | null;
 	readonly fromPath: VaultPath | null;

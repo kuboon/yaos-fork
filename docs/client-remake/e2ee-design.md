@@ -945,7 +945,9 @@ record: the first valid one, with these rules.
 1. Trigger (§4.2). Let e = (highest winning epoch) + 1.
 2. Generate K_e with `getRandomValues`. Build the roll record. Post `keyringChanged {pending: e}` so main persists
    K_e **before** the append, and a crash after the commit cannot lose the key.
-3. Append the record to `k` and wait for its receipt at seq s.
+3. Append the record to `k` and wait for its receipt at seq s. A relay that restarted before committing it says so
+   with STREAM_RESEND, and every own record without a receipt is sent again on that session (`KeyringRuntime.onResend`;
+   soak seed 1969812005).
 4. Read `k` through s.
    - If this device's record is the winner for e, it adopts e: new seals use e.
    - If another device won (a concurrent roll), it discards K_e and adopts the winner's key from `nextWrap`.

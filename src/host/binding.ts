@@ -450,6 +450,9 @@ export class BindingManager {
 		// that bind merges against this doc's text: the file's doc keeps its content, the unpushed edits apply on
 		// top. Bound with no base, the editor read as an edit replacing the file's text.
 		const carry = change.t === "renamed" && change.stray ? doc.mirror?.text ?? null : null;
+		// One save for the doc's views, as saveViews: the newest dirty one's. Each saved in turn, a sibling still without
+		// the last keystroke wrote its older text over it (sweep seed 151111591: two views, the engine's store lost).
+		const newest = this.newestView([...doc.slots].filter((s) => s.view.isDirty()));
 		for (const slot of [...doc.slots]) {
 			// Frozen: the engine dropped the doc's binding first, so the keystrokes unbindSlot pushes now are refused, and
 			// the re-open stays unbound ("edits are kept locally"). The editor is then their only copy until Obsidian's
@@ -461,7 +464,7 @@ export class BindingManager {
 			// winner (sim smallPrune seed 709787544: keystrokes typed into a re-created note were lost when the create
 			// merged into another device's and was pruned in the same fold). Saved, the winner's reconcile merges them.
 			// Not a stray rename: that file is another doc's, and its saves are held (holdStray).
-			const unsaved = (change.t === "frozen" || change.t === "merged" || (change.t === "renamed" && !change.stray)) && slot.view.isDirty();
+			const unsaved = (change.t === "frozen" || change.t === "merged" || (change.t === "renamed" && !change.stray)) && slot === newest;
 			this.unbindSlot(slot);
 			if (unsaved) void slot.view.save().catch(() => undefined);
 			if (change.t === "renamed" && change.stray) {
@@ -498,11 +501,16 @@ export class BindingManager {
 		for (const docId of docIds) {
 			const doc = this.docs.get(docId);
 			if (!doc) continue;
-			let newest: ViewSlot | null = null;
-			for (const slot of doc.slots) if (!newest || slot.lastLocalMono > newest.lastLocalMono) newest = slot;
+			const newest = this.newestView(doc.slots);
 			if (newest) out.push({ docId, view: newest.view });
 		}
 		return out;
+	}
+
+	private newestView(slots: Iterable<ViewSlot>): ViewSlot | null {
+		let newest: ViewSlot | null = null;
+		for (const slot of slots) if (!newest || slot.lastLocalMono > newest.lastLocalMono) newest = slot;
+		return newest;
 	}
 
 	/** Raw vault events (the host forwards every event here before batching). */

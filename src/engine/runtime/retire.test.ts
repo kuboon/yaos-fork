@@ -509,3 +509,49 @@ test("retire: a pruning device whose duty a restart lost retires within the shor
 		await drive(a.stop(), clock);
 	}
 });
+
+test("retire: a row of a dropped stream delivered again does not make its record anew (soak seed 1938762584)", async () => {
+	const relay = new SimRelay();
+	const es = await engines(relay, ["a", "b"], DUTY_TUNING);
+	const [a, b] = es as [LogEngine, LogEngine];
+	try {
+		const { pruned } = await pruneOne(es, a);
+		const stream = md(pruned);
+		const row = relay.rows(stream, { includeGc: true }).find((r) => r.deviceId === a.c.self)!;
+		await until(async () => {
+			await a.maint.tick();
+			return (await holds(b, stream)).length === 0;
+		}, 15_000, "dropped");
+		const batches = b.c.live.stats.batches;
+		b.c.live.push({ t: "committed", frame: { stream, seq: row.seq, deviceId: row.deviceId, clientFrameId: row.clientFrameId, payload: row.payload } });
+		await until(() => b.c.live.stats.batches > batches, 5_000, "ingested");
+		assert.deepEqual(await holds(b, stream), []);
+	} finally {
+		for (const e of es) await e.stop();
+	}
+});
+
+test("own text behind a create whose receipt was lost goes out after the doc was deleted and pruned, not dropped as junk (sweep seeds 623025426, 397754335)", async () => {
+	const relay = new SimRelay();
+	const es = await engines(relay, ["a", "b"]);
+	const [a, b] = es as [LogEngine, LogEngine];
+	try {
+		const kept = await createDoc(a, "k.md", "k;");
+		await converged(es);
+		// b's create commits, and b goes offline before it hears so
+		relay.armDrop(b.c.self, "receipt", () => void b.setNetwork(false));
+		const pruned = await createDoc(b, "p.md", "p;");
+		await until(() => a.c.ns.entry(pruned) !== undefined, 5_000, "the create reached a");
+		const own = [...b.c.outbox.values()].find((r) => r.stream === md(pruned) && r.dependsOn !== null);
+		assert.ok(own, "the text waits for the create");
+		await converged([a]);
+		await deleteDoc(a, pruned);
+		await converged([a]);
+		await deleteDoc(a, kept);
+		await until(() => a.c.ns.entry(pruned) === undefined, 5_000, "pruned");
+		await b.setNetwork(true);
+		await until(() => relay.rows(md(pruned), { includeGc: true }).some((r) => r.clientFrameId === own.clientFrameId), 10_000, "the edit reached the relay");
+	} finally {
+		for (const e of es) await e.stop();
+	}
+});

@@ -30,6 +30,7 @@ import { pathKey } from "../../core/paths/pathKey";
 import {
 	NS_STREAM, streamClass, streamDocId,
 	type ClientFrameId, type DeviceId, type DocId, type DocKind, type NsEntry, type NsFoldEvent, type NsFoldIndex, type NsFoldState, type NsOp, type ReplayWindow, type Seq, type VaultPath,
+	StreamName,
 } from "../../core/types";
 import type { OutboxChange } from "../store/repo";
 import type { OutboxRecord, SnapshotRecord, TailRecord } from "../store/schema";
@@ -184,8 +185,8 @@ export class NsRuntime extends FoldRuntime<NsOp, NsFoldEvent> {
 		return out;
 	}
 
-	/** dependsOn rule for ns creates (DESIGN §e.1). */
-	reconcileHeld(outbox: OutboxCache): OutboxChange[] {
+	/** dependsOn rule for ns creates (DESIGN §e.1). `keptBase`: the stream's record holds a pruned delete's base (§c.9). */
+	reconcileHeld(outbox: OutboxCache, keptBase: (stream: StreamName) => boolean): OutboxChange[] {
 		const changes: OutboxChange[] = [];
 		for (const r of outbox.values()) {
 			if (!r.dependsOn) continue;
@@ -204,7 +205,13 @@ export class NsRuntime extends FoldRuntime<NsOp, NsFoldEvent> {
 			const e = this.state.entries.get(docId);
 			if (!e) {
 				// Create not folded yet (or still stale): wait. Folded without the doc (the fold ignored or refused the
-				// frame): the doc never exists, so its frames are junk.
+				// frame): the doc never exists, so its frames are junk. Folded, deleted and pruned in one go (this device
+				// was offline): the doc did exist, and an own frame past the delete's base is an edit the deleter had not
+				// seen. It goes out and gives the restore duty (§c.9 "Pruned docs"; sweep seeds 623025426, 397754335).
+				if (this.removedDeletes.has(docId) || this.state.pruned.has(docId) || keptBase(r.stream)) {
+					if (held) changes.push({ t: "release", clientFrameId: r.clientFrameId });
+					continue;
+				}
 				if (!dep && !this.committedPending(r.dependsOn) && !this.halted) changes.push({ t: "delete", clientFrameId: r.clientFrameId });
 				continue;
 			}

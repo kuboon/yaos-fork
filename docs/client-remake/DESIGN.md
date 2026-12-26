@@ -756,6 +756,12 @@ The engine detects a change when `session.vaultEpoch ≠ identity.vaultEpoch`, o
      is stored the same way (`ReconcilerDeps.keepUnrecordedRenames`): memory alone had it, and a store lost before ns
      was ready put the doc back beside its file. Retired as a base is (the one doc synced at the source is its
      committed winner), or once the source holds no remote doc and no synced record.
+     A key-missing device runs no VaultRuntime at all, only the key reader. Its engine stores what the files do
+     meanwhile in the same terms (`compose/offlineFiles.ts`): renames as `pathMove:` records, folded into one per moved
+     file, and, once the files have been still for 2 s, every record whose file a complete listing lacks as `fileGone`
+     (with `renamedTo`). The marks pass the brake's limits first, since a decided delete is not braked again. In memory
+     alone it died with the app, and a new file at the vacated path then read as an edit of the doc that had left it
+     (soak seed 223031534).
 5. Drops the old outbox. Its edits are on disk, so the scan re-derives them. Before step 3 reads the bases, every doc
    with own outbox body records is merged into its file against the replica as it is
    (`Reconciler.mergeStrandedEdits`): an edit typed into an editor that died before its save is in the replica only,
@@ -1023,8 +1029,8 @@ cold ──load──▶ resident ──bind──▶ bound
     worker initialization cannot race that ordering with an unbound listing.
   - On a conflict, the worker writes the conflict copy itself (boundDisk: precondition `absent`, retried on I/O
     errors, notice `conflict-copy`).
-  - **A conflict copy not yet written exists only in worker memory and is lost if the worker dies.** The sim device
-    counts these as `crashLost`.
+  - The copy's text is durable before the view is answered: a `bound-copy` intent holds it (§f.7). A worker that dies
+    before the write, or between retries, leaves it to the next one (`BoundDisk.resumeCopies`; soak seed 10946788).
 - **While bound:**
   - The editor buffer **is** the Local-tree content of the file. Obsidian's own save writes it (2 s debounce, or
     `saveViews`), and the projection never writes a bound file.
@@ -1416,7 +1422,9 @@ provisional)`: live commits, read rows, checkpoints, provisionals and resolved r
    is captured.
    - Live events go to an in-memory **live queue**.
    - Rows are processed in arrival order, committed rows in batches (one `tLive` per batch), provisionals one at a
-     time (`src/engine/runtime/liveIngest.ts:1-7`); no rank decides the order. Stored body rows are applied only
+     time (`src/engine/runtime/liveIngest.ts:1-7`); no rank decides the order. A row the cursor already
+    covers whose stream was dropped (§d.9) is only accounted: it does not make the stream's record anew (soak seed
+    1938762584). Stored body rows are applied only
      to a resident (or loading) replica; the rest stay in the tail (`src/engine/runtime/context.ts:419-430`).
    - **Overflow** (> 4 MiB or > 1000 queued rows): drop payloads of rows for non-resident docs. Record those streams
      as stale with `remoteHeadSeq = max(…, seq)`. The seq counts as accounted, and the rows are read later.
@@ -1726,7 +1734,7 @@ exactly the committed transactions". Types are in `src/engine/store/schema.ts`.
 | `quarantine` | `[stream, seq]` | `byAt atMs` | `QuarantineRecord` (bytes + hash: ≤ 256 KiB for a deterministic failure, whole for a reader-dependent one so it can be re-gated) | `QUARANTINE_MAX_RECORDS` (500), by count only (no byte bound); oldest evicted (the doc stays frozen) |
 | `synced` | `docId` | — | `SyncedRecord` | 1 per synced doc (a held edit keeps only its hash and its texts' size here) |
 | `heldText` | `docId` | — | `HeldTextRecord` (held edit's text and base, §f.6) | 1 per synced record whose `held.bytes` is set, written and deleted with it; ≤ `HELD_TEXT_MAX_CHARS` (8 Mi) a text, ≤ `HELD_TEXT_MAX_BYTES` (32 MiB, the outbox mirror's scale) UTF-8 over all; past either a held edit keeps its hash only. Never cached in memory: read to publish (and at start, to write a missing held-text file, §e.4) |
-| `baseText` | `docId` | — | `BaseTextRecord` (deflated, ≤ `MAX_BASE_TEXT_CHARS`) | markdown/canvas synced docs |
+| `baseText` | `docId` | — | `BaseTextRecord` (deflated, ≤ `MAX_BASE_TEXT_CHARS`; a canvas base also has `seen`, §j.2) | markdown/canvas synced docs |
 | `localTree` | `pathKey` | — | `LocalTreeRecord` | 1 per vault file |
 | `intents` | `id` | — | `IntentRecord` | In-flight multi-step disk ops (< 1000); deleted on completion |
 | `cfgBase` | `file` | — | `CfgBaseRecord` | Allowlisted config files |
@@ -1735,7 +1743,9 @@ exactly the committed transactions". Types are in `src/engine/store/schema.ts`.
 - **`dependsOn` rule.** A `held` record waits for the doc's ns create, during onboarding, and is released
   (`held → pending`) when that create folds (§d.4, `NsRuntime.reconcileHeld`). Adoptables hold nothing (§d.5). A
   store written before that rule can still have frames held behind an adopted record; `reconcileHeld` treats
-  those as dependency-gone.
+  those as dependency-gone. When the create folded without leaving an entry, the frame is junk (the fold refused the
+  create), unless the doc was deleted and pruned in the same fold: it did exist, and an own frame past the delete's
+  base is an edit the deleter had not seen. That one goes out and gives the restore duty (§c.9; sweep seed 623025426).
 - **`pending` with `dependsOn`** is a live create's body frame (§d.4). It is sent only after that create: while the
   create is in the outbox, the frame goes only once the create is inflight on the same session. When the create
   folds `merged` it stays to its receipt (I1): it commits as a junk row on the loser's stream (§c.5). When the create's record is replaced under a new `clientFrameId` (own stale-epoch copy,
@@ -1845,8 +1855,11 @@ varuint unmirroredCount, unmirroredCount × varstring docId   (v3)
 - **Predecessors' dirs.** A store reads another dir only to recover from its own install's lineage (§i.5), and removes
   the lineage dirs' mirror and snapshot files once its own outbox and synced mirrors are written.
 
-**Synced mirror** (`synced-a.bin` / `synced-b.bin`, written `SYNCED_MIRROR_DEBOUNCE_MS` (2 s,
-src/engine/compose/syncedMirror.ts) after the first change; a fixed delay, not reset by later changes):
+**Synced mirror** (`synced-a.bin` / `synced-b.bin`, written `syncedMirrorDelay` after the first
+change: 1 ms per record of the last write, at least 50 ms, at most `SYNCED_MIRROR_DEBOUNCE_MS` (2 s);
+src/engine/compose/syncedMirror.ts; not reset by later changes). A mirror older than the files is a hazard: a file the
+user took back to the content it had before the last sync reads as unchanged after a store loss, and the sync's
+content is written over it (soak seed 391538539). The delay bounds that window by what a write costs:
 
 ```
 8B magic "YAOSSYN1", u8 version, varstring vaultId, varstring vaultEpoch, varstring deviceId,
@@ -1994,6 +2007,15 @@ All are in `src/core/types.ts`.
   as d2 at the same path, S1 gave d2 an S, and trashing the file for the ignored d1 made d2's row read it as a user
   delete. Both rules keep the bytes and converge; a re-create at a path whose live doc holds the same bytes folds as
   `merged` (§c.5) or collapses (§c.13).
+- **A pruned doc's file that a live doc owns** goes to that doc by `rebind`, as for a merged alias (§c.13), so views
+  bound to the dead doc re-open on the live one. A replica ahead of the record is merged into the file first: its frames
+  are the only copy of what was typed there (sweep seeds 465625226, 216001683).
+- **A new file at a `fileGone` path whose doc was edited elsewhere** merges with no base: it is no edit of the deleted
+  file, and against that file's base what it lacks read as removed (sweep seed 863461106).
+- **Own pending `setBlob`** is no other device's change: its rev is a pseudo-seq until it folds, so nothing is fetched
+  and no delete is overruled on its account, and it is not recorded as `blobRev` (sweep seed 94524624).
+- **Chained renames** (a -> b, then c -> a): each `nsRename` goes out after the one that frees its target, or the fold
+  suffixes it (sweep seed 413589178).
 - **Precondition ops** (`nsDelete`, `nsRestore`, `nsSetBlob`) are emitted only if the doc has no pending own ns op
   (§c.13). Otherwise the result is `wait(pending-ns)`.
 - **Plan order:**
@@ -2166,6 +2188,8 @@ All are in `src/core/types.ts`.
     the old path merged into the doc as an edit (edit beats delete), deleting the old content. A gated pass commits
     the plan's marks before it throws, as they wait for nothing. While such a rename is known, a file at the doc's
     remote path is not the doc's (planner `localFor`): the file is where the rename took it.
+    A kept rename follows the file: the user's next renames of it go into the mark, and a file back at its synced path
+    clears it (`reconcile/keptRenames.ts`; sweep seed 863461058).
   - A new runtime (a restart in the same worker) gets the last listing and the vault events since replayed. A rename
     is observed once, by the runtime that got it: the stopped runtime's unused renames carry over (an epoch
     migration keeps them as `MetaPathMove`), and so do the rename events that came while no runtime ran. Every other
@@ -2191,6 +2215,8 @@ All are in `src/core/types.ts`.
   - At startup each intent is resumed by checking disk. Example: the copy exists with `subjectHash` → continue with
     the overwrite under its precondition. Otherwise restart from step 1.
   - A resumed step never runs a destructive op without its precondition.
+  - `bound-copy` holds the text of a bound merge's conflict copy itself, and is resumed by `BoundDisk` on its own retry
+    timer (§d.2), not by the reconciler.
 
 ### f.8 Planner–fold interaction summary
 
@@ -2919,7 +2945,11 @@ is touched (`sweepOrphanStores`, no timer).
     to a conflict copy. A record's rank merges on its own: a reorder re-ranks whichever records the order
     reconciliation moves (the longest already-ordered run keeps its ranks), often not the one the user moved, so a
     record whose rank changed on one side and whose fields changed on the other takes both, and a record conflict
-    keeps the side's rank that changed it (soak seed 1025898366). Without a base (store lost, or the synced record describes another file) a differing disk
+    keeps the side's rank that changed it (soak seed 1025898366). Records with equal ranks are parted among
+    themselves, without re-ranking the ones around them (soak seed 182905985). The stored base carries the doc's state
+    vector (`seen`): a record whose map a concurrent create replaced since then holds the other device's own values, not
+    edits, so where they differ from the base the record leaves it and the disk's side is a conflict, not an unchanged
+    file (sweep seed 535856986). Without a base (store lost, or the synced record describes another file) a differing disk
     file is a conflict copy too. A user's deletion of a record is never undone except by a concurrent unseen edit, a
     conflict copy, or a store wipe that lost the unsent delete.
   - *No silent loss:* a field write is never undone back to a value it replaced, a created record survives unless a

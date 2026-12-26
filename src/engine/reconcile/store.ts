@@ -57,6 +57,12 @@ export async function hashBase(hash: HashPort, docId: DocId, text: string): Prom
 	return makeBase(docId, text, await markdownContentHash(hash, text));
 }
 
+/** A canvas doc's base, with what the doc held when it was taken. */
+export async function hashCanvasBase(hash: HashPort, docId: DocId, text: string, seen: Uint8Array): Promise<BaseTextRecord | null> {
+	const rec = await hashBase(hash, docId, text);
+	return rec && { ...rec, seen };
+}
+
 /** Inflate + verify. null = corrupt or mismatched (treated as "no base"). */
 /** A stored base text (a baseText row, or an old epoch's base by path) if it reads back as written; else null. */
 export async function readBase(rec: Pick<BaseTextRecord, "contentHash" | "deflated" | "chars">, hash: HashPort): Promise<string | null> {
@@ -98,8 +104,14 @@ export class ReconcileStore {
 	}
 
 	async loadBase(docId: DocId): Promise<string | null> {
+		return (await this.loadCanvasBase(docId))?.text ?? null;
+	}
+
+	/** A canvas base with the state vector of the doc it was taken from. */
+	async loadCanvasBase(docId: DocId): Promise<{ readonly text: string; readonly seen: Uint8Array | null } | null> {
 		const rec = await this.db.tx([STORE.baseText], "readonly", async (tx) => tx.get(STORE.baseText, docId));
-		return rec ? readBase(rec, this.hash) : null;
+		const text = rec ? await readBase(rec, this.hash) : null;
+		return rec && text !== null ? { text, seen: rec.seen ?? null } : null;
 	}
 
 	/** The texts of `docId`'s held edit (heldText), if they are kept and still its record's (hash). Read from IDB only. */

@@ -16,9 +16,11 @@
  *   - copy == subject and original == subject -> fetch + overwrite, T_synced, drop
  *     (download unavailable: keep the intent and retry next pass)
  *   - otherwise -> drop
+ * bound-copy: resumed by BoundDisk.resumeCopies, which retries it on a timer; left alone here.
  * Other kinds are not produced by the disk side: dropped.
  */
 
+import * as Y from "yjs";
 import type { ContentHash, DiskFingerprint, DocId, VaultPath } from "../../core/types";
 import { kindOfPath } from "../../core/types";
 import { canvasToMergeText } from "../../core/hash/canvasCanonical";
@@ -30,7 +32,7 @@ import { fetchAndWrite } from "./blobJobs";
 import { projectCanvasBytes, projectionHash } from "./canvasDoc";
 import { writeOk, type Env } from "./diskJobs";
 import { hashBytes, MAX_TEXT_FILE_BYTES } from "./localState";
-import { hashBase, makeBase } from "./store";
+import { hashCanvasBase, makeBase } from "./store";
 
 interface Seen { readonly hash: ContentHash; readonly fingerprint: DiskFingerprint; readonly bytes: Uint8Array; readonly stat: VaultStat }
 
@@ -115,6 +117,7 @@ async function resumeCanvasCopy(env: Env, i: IntentRecord, docId: DocId, from: V
 	}
 	try {
 		const p = projectCanvasBytes(h.doc);
+		const seen = Y.encodeStateVector(h.doc);
 		if (!p.ok) {
 			await drop(env, i); // the next merge reports canvas-invalid
 			return true;
@@ -122,7 +125,7 @@ async function resumeCanvasCopy(env: Env, i: IntentRecord, docId: DocId, from: V
 		const version = h.version();
 		// Hashed before the write: nothing awaits between the write and the T_synced commit that records it.
 		const pHash = await projectionHash(ctx.deps.hash, p);
-		const base = await hashBase(ctx.deps.hash, docId, canvasToMergeText(p.ranked));
+		const base = await hashCanvasBase(ctx.deps.hash, docId, canvasToMergeText(p.ranked), seen);
 		let stat = orig.stat;
 		let fingerprint = orig.fingerprint;
 		let hash = orig.hash;
@@ -177,6 +180,7 @@ export async function resumeIntents(env: Env): Promise<number> {
 	let open = 0;
 	const intents = [...env.ctx.store.intents.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
 	for (const i of intents) {
+		if (i.kind === "bound-copy") continue;
 		const { docId, fromPath, toPath, subjectHash } = i;
 		if (docId === null || fromPath === null || toPath === null || subjectHash === null) {
 			await drop(env, i);

@@ -655,3 +655,21 @@ test("binding: the host stopping while a stray view is held keeps its text in a 
 	await clock.advance(5_000);
 	assert.equal(vault.textOf("z.md"), "later\none\ntwo\nz\n");
 });
+
+test("binding: a doc retargeted under two dirty views saves the newest one's text only (sweep seed 151111591)", async () => {
+	const s = setup();
+	const { clock, ws, bm, vault } = s;
+	const docId = file(s, "m.md", "base");
+	bm.start();
+	const v1 = ws.openFile("m.md");
+	const v2 = ws.openFile("m.md");
+	assert.ok(v1 && v2 && v1 !== v2);
+	await clock.advance(5);
+	v2.edit(4, 0, " old");
+	await clock.advance(50);
+	v1.edit(0, 0, "new ");
+	assert.equal(v2.getText(), "base old", "still without the last keystroke");
+	bm.onDocRetarget(docId, { t: "merged", into: "winner" } as never);
+	await clock.advance(5);
+	assert.equal(vault.textOf("m.md"), "new base old");
+});

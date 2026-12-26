@@ -517,8 +517,7 @@ export class EngineCtx {
 			this.mirror.schedule();
 			this.scheduleStatus();
 		}
-		const changes = this.ns.reconcileHeld(this.outbox);
-		if (changes.length > 0) this.applyOutboxResult(await this.repo.tOutbox(changes));
+		await this.reconcileHeld();
 	}
 
 	/**
@@ -535,14 +534,19 @@ export class EngineCtx {
 		if (res.removed.length === 0) return;
 		this.mirror.schedule();
 		this.scheduleStatus();
-		const changes = this.ns.reconcileHeld(this.outbox);
-		if (changes.length > 0) this.applyOutboxResult(await this.repo.tOutbox(changes));
+		await this.reconcileHeld();
 		this.emit("onNsFold", () => this.opts.onNsFold?.([], false));
 	}
 
 	/** Every fold folds what is available (engine start: reload from the snapshots; session start: rows read). */
 	async refold(reload: boolean): Promise<void> {
 		for (const f of this.folds()) await f.after(reload);
+	}
+
+	/** The dependsOn rule over the outbox (NsRuntime.reconcileHeld). */
+	private async reconcileHeld(): Promise<void> {
+		const changes = this.ns.reconcileHeld(this.outbox, (s) => this.repo.stream(s)?.prunedDeleteBase !== undefined);
+		if (changes.length > 0) this.applyOutboxResult(await this.repo.tOutbox(changes));
 	}
 
 	/**
@@ -553,8 +557,7 @@ export class EngineCtx {
 		const folded = reload ? await this.ns.load() : await this.ns.advance();
 		this.retire.noteFold(folded, this.self);
 		await this.keepRemovedDeletes();
-		const changes = this.ns.reconcileHeld(this.outbox);
-		if (changes.length > 0) this.applyOutboxResult(await this.repo.tOutbox(changes));
+		await this.reconcileHeld();
 		if (folded.length > 0 || reload) this.emit("onNsFold", () => this.opts.onNsFold?.(folded, reload));
 	}
 

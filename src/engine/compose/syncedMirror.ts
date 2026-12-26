@@ -32,6 +32,17 @@ import { STORE, type HeldTextRecord, type SyncedMirror, type SyncedMirrorEntry, 
 export const SYNCED_FILES: readonly [SideFileName, SideFileName] = ["synced-a.bin", "synced-b.bin"];
 const OUTBOX_FILES: readonly SideFileName[] = ["outbox-a.bin", "outbox-b.bin"];
 export const SYNCED_MIRROR_DEBOUNCE_MS = 2_000;
+const SYNCED_MIRROR_MIN_DEBOUNCE_MS = 50;
+
+/**
+ * How long a changed `synced` store waits for its mirror: 1 ms per record of the last write, 2 s at most. A write costs what the store
+ * holds, so the delay bounds the write rate, and no more: a store lost inside it leaves a mirror older than the files.
+ * An edit that takes such a file back to the mirrored content (deleting what a sync had just written) then reads as no
+ * change, and recovery writes the deleted content back (soak seed 391538539).
+ */
+export function syncedMirrorDelay(entries: number): number {
+	return Math.min(SYNCED_MIRROR_DEBOUNCE_MS, Math.max(SYNCED_MIRROR_MIN_DEBOUNCE_MS, entries));
+}
 
 /** A held edit rides as its hash and texts' size; the texts are in its held-text file (heldMirror.ts). */
 export function toMirrorEntry(s: SyncedRecord): SyncedMirrorEntry {
@@ -108,6 +119,7 @@ export interface SyncedMirrorDeps {
 	readonly nsCoversSeq: () => Seq;
 	/** The previous epoch's unpublished renames (EpochBases.renames): they ride the mirror (SyncedMirror.moves). */
 	readonly moves?: () => NonNullable<SyncedMirror["moves"]>;
+	/** Tests: a fixed delay in place of syncedMirrorDelay. */
 	readonly debounceMs?: number;
 	readonly onError?: (e: unknown) => void;
 	/**
@@ -135,7 +147,7 @@ export class SyncedMirrorWriter {
 		if (this.stopped) return;
 		this.dirty = true;
 		if (this.timer !== null) return;
-		this.timer = this.deps.clock.setTimer(this.deps.debounceMs ?? SYNCED_MIRROR_DEBOUNCE_MS, () => {
+		this.timer = this.deps.clock.setTimer(this.deps.debounceMs ?? syncedMirrorDelay(this.stats.lastEntries), () => {
 			this.timer = null;
 			void this.flush();
 		});

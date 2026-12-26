@@ -221,7 +221,7 @@ The sim's `SimDevice.carrier()` switches the same way, over WP-A's `SimRelay` an
 
 ## Gaps and known issues
 
-- **A pending conflict copy dies with an app crash.** It happens when a copy hits a disk error, Obsidian's 2 s autosave replaces the disk side, and the app crashes before a retry lands. Then the external side is gone. It is a triple fault (conflict, I/O error, crash within the retry window). The sim records these texts (`SimDevice.crashLost`) and exempts exactly them from "destroyed".
+- **A conflict copy the disk refuses goes with the store.** Its text is durable in IndexedDB (a `bound-copy` intent, DESIGN §f.7) and survives a crash; a store lost while the disk still refuses the copy takes it along. The sim records these texts (`SimDevice.crashLost`) and exempts exactly them from "destroyed".
 - **Binary CAS is not atomic.** It is check-then-`modifyBinary`, narrowed by a stat recheck. Obsidian has no binary `process`.
 - **Config dir:** there is no config rename or trash. Listing and removal exist (`HostIoOp` `configList` /
   `configRemove`, `src/protocol/messages.ts`).
