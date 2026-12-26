@@ -1,0 +1,95 @@
+{
+	"seed": 94524624,
+	"config": {
+		"devices": 2,
+		"seed": 94524624
+	},
+	"minimizedPlan": [
+		{
+			"i": 143,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 1,
+				"name": 1,
+				"size": 1054
+			}
+		},
+		{
+			"i": 39,
+			"gapMs": 1472,
+			"user": {
+				"t": "paste",
+				"dev": 1,
+				"view": 0.007725301664322615,
+				"pos": 0.2532775041181594,
+				"lines": 163
+			}
+		},
+		{
+			"i": 40,
+			"gapMs": 327,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.017619703197851777,
+				"pos": 0.11719950241968036,
+				"nl": false
+			}
+		},
+		{
+			"i": 145,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 1,
+				"name": 1,
+				"size": 3568
+			}
+		},
+		{
+			"i": 42,
+			"gapMs": 105,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.13719846587628126
+			}
+		},
+		{
+			"i": 147,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 0,
+				"name": 1,
+				"size": 3710
+			}
+		},
+		{
+			"i": 44,
+			"gapMs": 311,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.2161964455153793,
+				"pos": 0.5547133779618889,
+				"nl": false
+			}
+		},
+		{
+			"i": 148,
+			"gapMs": 0,
+			"user": {
+				"t": "attachDelete",
+				"dev": 0,
+				"file": 0.11535917315632105
+			}
+		}
+	],
+	"label": "94524624-2d-None",
+	"violations": [
+		"tokens: lost [B.145] (attach on B at step 145)"
+	],
+	"note": "own setBlob, not folded, is no remote edit"
+}

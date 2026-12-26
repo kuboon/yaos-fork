@@ -29,10 +29,10 @@ import { SeededRandom } from "./random";
 import { SIM_SETTINGS, SimDevice } from "./device";
 import type { EngineSettings } from "../protocol/messages";
 import type { EngineTuning, NsPruneRules } from "../engine/runtime/options";
-import { SimNet } from "./net";
+import { DAY_MS, SimNet } from "./net";
 import type { SimCheckpointStats } from "./relay";
 import type { CaseProfile } from "./vault";
-import { checkE2eeLeaks, oracleKeys, onboardSuite1, seededRk } from "./e2ee";
+import { checkE2eeLeaks, lastStatus, oracleKeys, onboardSuite1, seededRk } from "./e2ee";
 import type { E2eeFaultStats } from "./e2eeFaults";
 import type { HostileStats } from "./hostile";
 import { realWorkFor, type RealWork } from "./delayedCrypto";
@@ -493,6 +493,11 @@ function adoptables(d: SimDevice): number {
 	return n;
 }
 
+/** A device whose new store the pairing's daily limit refused: it registers after 00:00 UTC (Retry-After; identity-per-store §4). */
+function waitsForNextDay(d: SimDevice): boolean {
+	return !d.vrt && (lastStatus(d)?.notices.some((n) => n.code === "registration-limit") ?? false);
+}
+
 /**
  * A device behind the relay head whose open socket will still send an idle VAULT_PING: a live message the relay lost
  * to it (lostSend) shows only through that pong's head, ~idleMs after its last received message when stream data
@@ -628,6 +633,7 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 			// A lost store's unsent ops go with it unless its mirrors survive: the successor store re-issues them
 			// (identity-per-store §5.2 predecessor recovery). idbLost keeps the mirrors (OS eviction of IndexedDB only).
 			else if ("fault" in step && ((step.fault.t === "idbWipe" && !step.fault.mirrors) || step.fault.t === "floodRewrite")) canvasWorld.oracle.wiped(devs[step.fault.dev]?.name ?? "", clock.now());
+			else if ("fault" in step && step.fault.t === "epochRestore") canvasWorld.oracle.epochRestored = true;
 			trace.push(`${step.i} ${line}`);
 			faults.afterStep();
 			brakeUser.poll();
@@ -647,7 +653,20 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 		// A device's files are stable when its vault's contentGen does not move (bytes, paths); printing every file's
 		// text each virtual second held ~2 copies of every vault (the conflict-flood soak: thousands of files).
 		const print = () => `${activity(devs, net)}|${devs.map((d) => `${d.vault.contentGen}#${settingsPrint(d)}`).join("|")}`;
-		for (let t = 0; t < c.healHorizonMs && stable < 5; t += 1_000) {
+		// A lost live message shows only at the device's idle head check, up to ten minutes after its last message, and
+		// what that brings still has to be applied (soak seed 1486381950: the check came 0.4 s before the horizon): a
+		// check still to come moves the horizon along, to twice its length at most.
+		// So does a backlog that is going down: a flood leaves thousands of files for a slow device to write, then each
+		// doc's settle checkpoint, one at a time (soak seeds 1334528494, 1170904497: done at 900 s and 750 s). What never
+		// settles changes for ever too, and is still a failure at twice the horizon.
+		let horizonMs = c.healHorizonMs;
+		let backlog = "";
+		for (let t = 0; t < horizonMs && stable < 5; t += 1_000) {
+			// The users wait for the next day (soak seed 699884031: 30 stores in one, by clones and wipes).
+			if (devs.some(waitsForNextDay)) await clock.advance(DAY_MS - (clock.now() % DAY_MS) + 1_000);
+			const left = `${last}|${net.relay.checkpointsStored()}`;
+			if (left !== backlog || devs.some((d) => headCheckPending(d, net))) horizonMs = Math.min(2 * c.healHorizonMs, Math.max(horizonMs, t + 60_000));
+			backlog = left;
 			await clock.advance(1_000);
 			brakeUser.poll();
 			sampleBounds();
@@ -667,6 +686,10 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 
 		cfg.observe?.("end", devs, net);
 		const violations: Violation[] = [...errors];
+		// Not push(...found): a flood run that never quiesced reports every file, more arguments than the stack holds.
+		const report = (...lists: readonly Iterable<Violation>[]): void => {
+			for (const found of lists) for (const v of found) violations.push(v);
+		};
 		if (stable < 5) {
 			const why: string[] = [];
 			if (!net.relay.quiescent()) why.push("relay busy");
@@ -688,27 +711,27 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 				if (headCheckPending(d, net)) why.push(`${d.name} behind the relay, its idle head check still to come`);
 			});
 			if (print() !== last) why.push(`activity ${activity(devs, net)}`);
-			violations.push({ inv: "clean", detail: `no quiescence within ${c.healHorizonMs}ms: ${why.join(", ") || "flapping"}` });
+			violations.push({ inv: "clean", detail: `no quiescence within ${horizonMs}ms: ${why.join(", ") || "flapping"}` });
 		}
 		if (!(await faults.settle())) violations.push({ inv: "clean", detail: "crash inspections did not finish" });
 		// Before the oracle (a further device on the relay) runs: the devices' own work only.
 		let retired: Violation[] | null = null;
 		void checkRetired(devs, net, (i) => faults.isDown(i)).then((v) => (retired = v), (e) => (retired = [{ inv: "retired", detail: `check threw: ${String(e)}` }]));
 		await clock.runUntil(() => retired !== null, 60_000);
-		violations.push(...(retired ?? [{ inv: "retired" as const, detail: "check did not finish" }]));
+		report(retired ?? [{ inv: "retired" as const, detail: "check did not finish" }]);
 		const oracle = await net.oracle(120_000, c.suite1 ? oracleKeys(devs) : null);
-		if (c.suite1) violations.push(...checkE2eeLeaks(devs, net, ledger).violations, ...(faults.e2ee?.check() ?? []));
-		violations.push(...(faults.hostile?.check() ?? []));
+		if (c.suite1) report(checkE2eeLeaks(devs, net, ledger).violations, faults.e2ee?.check() ?? []);
+		report(faults.hostile?.check() ?? []);
 		canvasWorld.finalize();
-		violations.push(...checkConvergence(devs, oracle), ...checkLogCarriesNoBlobs(net, oracle), ...checkSettings(devs), ...checkTokens(devs, ledger), ...checkNothingDestroyed(devs, ledger), ...checkIdentity(devs), ...checkClean(devs, net, (i) => faults.isDown(i)), ...checkBlobLiveness(net), ...checkCheckpoints(devs, net), ...checkCanvas(devs, canvasWorld.oracle), ...checkOutboxAndCursor(devs, net), ...bounds.values());
+		report(checkConvergence(devs, oracle), checkLogCarriesNoBlobs(net, oracle), checkSettings(devs), checkTokens(devs, ledger), checkNothingDestroyed(devs, ledger), checkIdentity(devs), checkClean(devs, net, (i) => faults.isDown(i)), checkBlobLiveness(net), checkCheckpoints(devs, net), checkCanvas(devs, canvasWorld.oracle), checkOutboxAndCursor(devs, net), bounds.values());
 		// An engine path used a handle after its eviction (the guard throws; a caught throw is still recorded).
 		for (const detail of evictedHandleUses.slice(evicted0)) violations.push({ inv: "bounds", detail });
-		violations.push(...(await checkQuiet(clock, devs, net)));
+		report(await checkQuiet(clock, devs, net));
 		// Invariant 4: refold the relay's rows (gates may await crypto on the clock, so it runs).
 		let fold: Violation[] | null = null;
 		void checkFoldDeterminism(devs, net, new SeededRandom(cfg.seed).fork("fold-determinism")).then((v) => (fold = v), (e) => (fold = [{ inv: "fold", detail: `refold threw: ${e instanceof Error ? e.stack ?? e.message : String(e)}` }]));
 		await clock.runUntil(() => fold !== null, 120_000);
-		violations.push(...(fold ?? [{ inv: "fold" as const, detail: "refold did not finish" }]));
+		report(fold ?? [{ inv: "fold" as const, detail: "refold did not finish" }]);
 
 		const present = vaultTokens(devs);
 		for (const t of clobberedTokens(devs)) present.add(t);
@@ -728,7 +751,7 @@ export async function runSim(cfg: SimConfig, explicitPlan?: readonly Step[]): Pr
 		const canvasStats = canvasRunStats(canvasWorld, devs, merges0);
 		for (const d of devs) d.runtime.stop().catch(() => undefined);
 		await clock.advance(5_000);
-		violations.push(...unhandled);
+		report(unhandled);
 		return {
 			seed: cfg.seed, plan, trace, violations, seededEntropy: seeded, profile,
 			digest: digestOf([...trace, ...snap.map(([p, t]) => `${p}=${t}`)]),

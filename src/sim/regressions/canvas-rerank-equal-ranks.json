@@ -1,0 +1,4322 @@
+{
+	"seed": 182905985,
+	"config": {
+		"seed": 182905985,
+		"devices": 3,
+		"steps": 100,
+		"faults": {
+			"engineCrash": 0,
+			"appCrash": 0,
+			"commitCrash": 0.68,
+			"idbWipe": 0,
+			"idbLost": 0,
+			"offline": 5.025,
+			"ioFail": 4.02,
+			"background": 6.692,
+			"socketDrop": 0,
+			"relayRestart": 0.265,
+			"relayDrain": 2.04,
+			"httpFail": 0,
+			"dailyLimit": 1.129,
+			"epochReset": 0.285,
+			"clockSkew": 0.293,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.392,
+		"storms": 0.023,
+		"canvas": {
+			"rate": 3.17,
+			"ops": {
+				"cCreate": 0.6,
+				"cAddNode": 7,
+				"cMove": 12,
+				"cResize": 6,
+				"cColor": 6,
+				"cText": 12,
+				"cProps": 4,
+				"cDeleteNode": 3,
+				"cAddEdge": 4,
+				"cDeleteEdge": 2,
+				"cEdge": 6,
+				"cReorder": 5,
+				"cExtra": 5,
+				"cFileRef": 2,
+				"cRename": 0.4,
+				"cDelete": 0.3,
+				"cRewrite": 3,
+				"cBroken": 1.5,
+				"cBig": 0
+			},
+			"pool": 2,
+			"hot": true
+		},
+		"smallPrune": true
+	},
+	"minimizedPlan": [
+		{
+			"i": 0,
+			"gapMs": 1000,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.32637123740278184,
+				"pos": 0.783773471834138,
+				"nl": false
+			}
+		},
+		{
+			"i": 100,
+			"gapMs": 483,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.38228819379583,
+				"node": 0.5263282563537359,
+				"pos": 0.8492746774572879,
+				"del": false
+			}
+		},
+		{
+			"i": 101,
+			"gapMs": 405,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.4459236920811236,
+				"target": "root",
+				"pick": 0.8147071413695812,
+				"key": 0,
+				"del": false
+			}
+		},
+		{
+			"i": 102,
+			"gapMs": 453,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.18497816007584333,
+				"node": 0.8329999579582363,
+				"pos": 0.4971158185508102,
+				"del": false
+			}
+		},
+		{
+			"i": 103,
+			"gapMs": 238,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 0,
+				"file": 0.16997248632833362,
+				"node": 0.18710910179652274,
+				"pick": 0.9097192238550633
+			}
+		},
+		{
+			"i": 1,
+			"gapMs": 1442,
+			"fault": {
+				"t": "offline",
+				"dev": 2,
+				"durationMs": 118962
+			}
+		},
+		{
+			"i": 104,
+			"gapMs": 95,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.5012838265392929,
+				"kind": "group",
+				"seed": 1409253717
+			}
+		},
+		{
+			"i": 105,
+			"gapMs": 282,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.2671029295306653,
+				"target": "node",
+				"pick": 0.7258589868433774,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 106,
+			"gapMs": 56,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 2,
+				"file": 0.631095067365095,
+				"seed": 283954196,
+				"move": false,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 2,
+			"gapMs": 1470,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.6074186596088111,
+				"pos": 0.2592808816116303,
+				"nl": false
+			}
+		},
+		{
+			"i": 107,
+			"gapMs": 33,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 2,
+				"file": 0.7674527196213603,
+				"from": 0.4819951388053596,
+				"to": 0.02396335150115192,
+				"seed": 412179435
+			}
+		},
+		{
+			"i": 108,
+			"gapMs": 464,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.6945625005755574,
+				"node": 0.26930111343972385,
+				"pos": 0.5281681634951383,
+				"del": false
+			}
+		},
+		{
+			"i": 109,
+			"gapMs": 425,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.7281362772919238,
+				"node": 0.007537367520853877,
+				"pos": 0.6057374628726393,
+				"del": false
+			}
+		},
+		{
+			"i": 3,
+			"gapMs": 50,
+			"fault": {
+				"t": "relayDrain"
+			}
+		},
+		{
+			"i": 110,
+			"gapMs": 465,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.9102230647113174,
+				"node": 0.41788577614352107
+			}
+		},
+		{
+			"i": 111,
+			"gapMs": 357,
+			"canvas": {
+				"t": "cBroken",
+				"dev": 2,
+				"file": 0.03527863579802215,
+				"seed": 736643440,
+				"by": "user",
+				"kind": "dangling",
+				"fixMs": 0
+			}
+		},
+		{
+			"i": 112,
+			"gapMs": 86,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.8562573806848377,
+				"node": 0.4892370165325701,
+				"clear": false
+			}
+		},
+		{
+			"i": 4,
+			"gapMs": 532,
+			"fault": {
+				"t": "background",
+				"dev": 0,
+				"event": "freeze",
+				"durationMs": 4055
+			}
+		},
+		{
+			"i": 113,
+			"gapMs": 0,
+			"user": {
+				"t": "snapshot",
+				"dev": 0
+			}
+		},
+		{
+			"i": 114,
+			"gapMs": 151,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.04365407791920006,
+				"edge": 0.9875040338374674,
+				"what": "label",
+				"pick": 0.944371793186292
+			}
+		},
+		{
+			"i": 115,
+			"gapMs": 431,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.2337576097343117,
+				"node": 0.1871880334801972,
+				"clear": false
+			}
+		},
+		{
+			"i": 116,
+			"gapMs": 49,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.24172361241653562,
+				"kind": "file",
+				"seed": 1811231722
+			}
+		},
+		{
+			"i": 5,
+			"gapMs": 295,
+			"fault": {
+				"t": "commitCrash",
+				"dev": 0,
+				"commits": 8,
+				"when": "before",
+				"downMs": 4327
+			}
+		},
+		{
+			"i": 117,
+			"gapMs": 0,
+			"user": {
+				"t": "snapshot",
+				"dev": 1
+			}
+		},
+		{
+			"i": 118,
+			"gapMs": 247,
+			"canvas": {
+				"t": "cDeleteEdge",
+				"dev": 0,
+				"file": 0.9669652488082647,
+				"edge": 0.12954445695504546
+			}
+		},
+		{
+			"i": 119,
+			"gapMs": 405,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.8784896333236247,
+				"edge": 0.4270122558809817,
+				"what": "color",
+				"pick": 0.2663629518356174
+			}
+		},
+		{
+			"i": 120,
+			"gapMs": 265,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 2,
+				"file": 0.3444523070938885,
+				"target": "node",
+				"pick": 0.9485731415916234,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 12,
+			"gapMs": 345,
+			"fault": {
+				"t": "relayDrain"
+			}
+		},
+		{
+			"i": 142,
+			"gapMs": 85,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.8491051199380308,
+				"node": 0.53673046361655,
+				"front": true
+			}
+		},
+		{
+			"i": 143,
+			"gapMs": 408,
+			"canvas": {
+				"t": "cResize",
+				"dev": 1,
+				"file": 0.9358726977370679,
+				"node": 0.032148468773812056
+			}
+		},
+		{
+			"i": 144,
+			"gapMs": 328,
+			"canvas": {
+				"t": "cResize",
+				"dev": 2,
+				"file": 0.4312201573047787,
+				"node": 0.8941890830174088
+			}
+		},
+		{
+			"i": 13,
+			"gapMs": 701,
+			"fault": {
+				"t": "offline",
+				"dev": 1,
+				"durationMs": 46303
+			}
+		},
+		{
+			"i": 145,
+			"gapMs": 153,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 1,
+				"file": 0.8646768238395452,
+				"node": 0.8235623687505722
+			}
+		},
+		{
+			"i": 146,
+			"gapMs": 118,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.43727207835763693,
+				"node": 0.6334311002865434
+			}
+		},
+		{
+			"i": 147,
+			"gapMs": 175,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.35360978869721293,
+				"node": 0.400731454603374,
+				"pos": 0.7679969174787402,
+				"del": false
+			}
+		},
+		{
+			"i": 148,
+			"gapMs": 281,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.017248837742954493,
+				"node": 0.8209939543157816,
+				"front": true
+			}
+		},
+		{
+			"i": 14,
+			"gapMs": 1129,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 1
+			}
+		},
+		{
+			"i": 149,
+			"gapMs": 0,
+			"user": {
+				"t": "snapshot",
+				"dev": 2
+			}
+		},
+		{
+			"i": 150,
+			"gapMs": 326,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.5368866072967649,
+				"node": 0.5572920918930322,
+				"pos": 0.4549272242002189,
+				"del": true
+			}
+		},
+		{
+			"i": 151,
+			"gapMs": 384,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.5195286830421537,
+				"node": 0.9038960910402238
+			}
+		},
+		{
+			"i": 152,
+			"gapMs": 256,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.9723009206354618,
+				"node": 0.48349460773169994,
+				"front": true
+			}
+		},
+		{
+			"i": 153,
+			"gapMs": 67,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.07263153279200196,
+				"edge": 0.2327495061326772,
+				"what": "color",
+				"pick": 0.5610068668611348
+			}
+		},
+		{
+			"i": 15,
+			"gapMs": 1494,
+			"user": {
+				"t": "close",
+				"dev": 0,
+				"view": 0.07450813124887645
+			}
+		},
+		{
+			"i": 154,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 2,
+				"file": 2,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 155,
+			"gapMs": 1,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.43806759221479297,
+				"kind": "text",
+				"seed": 661614545
+			}
+		},
+		{
+			"i": 156,
+			"gapMs": 80,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.3703891870100051,
+				"node": 0.10805192217230797,
+				"pos": 0.47171365772373974,
+				"del": false
+			}
+		},
+		{
+			"i": 157,
+			"gapMs": 378,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.5408168891444802,
+				"kind": "link",
+				"seed": 2030659383
+			}
+		},
+		{
+			"i": 16,
+			"gapMs": 396,
+			"user": {
+				"t": "deleteToken",
+				"dev": 2,
+				"view": 0.5166911615524441,
+				"pick": 0.7138044044841081
+			}
+		},
+		{
+			"i": 158,
+			"gapMs": 6,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.23933857982046902,
+				"kind": "file",
+				"seed": 2060646764
+			}
+		},
+		{
+			"i": 159,
+			"gapMs": 255,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 1,
+				"file": 0.4105582060292363,
+				"kind": "link",
+				"seed": 666664790
+			}
+		},
+		{
+			"i": 160,
+			"gapMs": 30,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 2,
+				"file": 0.572792180115357,
+				"from": 0.781514038797468,
+				"to": 0.1469446993432939,
+				"seed": 1939904554
+			}
+		},
+		{
+			"i": 17,
+			"gapMs": 6,
+			"fault": {
+				"t": "ioFail",
+				"dev": 2,
+				"ops": 2
+			}
+		},
+		{
+			"i": 161,
+			"gapMs": 307,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.19812719244509935,
+				"node": 0.19430795568041503
+			}
+		},
+		{
+			"i": 162,
+			"gapMs": 244,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 1,
+				"file": 0.1919851452112198,
+				"seed": 1439897316,
+				"move": true,
+				"sort": false,
+				"by": "external"
+			}
+		},
+		{
+			"i": 163,
+			"gapMs": 286,
+			"canvas": {
+				"t": "cDeleteEdge",
+				"dev": 2,
+				"file": 0.24511229014024138,
+				"edge": 0.23321804963052273
+			}
+		},
+		{
+			"i": 18,
+			"gapMs": 871,
+			"user": {
+				"t": "diskInsert",
+				"dev": 2,
+				"file": 0.8760475607123226,
+				"pos": 0.1294200299307704,
+				"by": "user"
+			}
+		},
+		{
+			"i": 164,
+			"gapMs": 388,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.8293360124807805,
+				"node": 0.8362443130463362,
+				"front": true
+			}
+		},
+		{
+			"i": 165,
+			"gapMs": 373,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.3137173526920378,
+				"node": 0.8326394171454012
+			}
+		},
+		{
+			"i": 166,
+			"gapMs": 183,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.497097983956337,
+				"node": 0.7658801006618887,
+				"front": true
+			}
+		},
+		{
+			"i": 19,
+			"gapMs": 712,
+			"fault": {
+				"t": "background",
+				"dev": 1,
+				"event": "hidden",
+				"durationMs": 19690
+			}
+		},
+		{
+			"i": 167,
+			"gapMs": 233,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.7435250147245824,
+				"edge": 0.8414295080583543,
+				"what": "color",
+				"pick": 0.031140224542468786
+			}
+		},
+		{
+			"i": 168,
+			"gapMs": 371,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 2,
+				"file": 0.7487506843172014,
+				"seed": 1144184283,
+				"move": true,
+				"sort": false,
+				"by": "external"
+			}
+		},
+		{
+			"i": 169,
+			"gapMs": 291,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 1,
+				"file": 0.9283801480196416,
+				"node": 0.28393358387984335,
+				"pick": 0.265052110189572
+			}
+		},
+		{
+			"i": 20,
+			"gapMs": 703,
+			"fault": {
+				"t": "offline",
+				"dev": 2,
+				"durationMs": 24228
+			}
+		},
+		{
+			"i": 170,
+			"gapMs": 458,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 2,
+				"file": 0.5968227123375982,
+				"node": 0.6776807541027665,
+				"pick": 0.3542612788733095
+			}
+		},
+		{
+			"i": 171,
+			"gapMs": 344,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 2,
+				"file": 0.06293210247531533,
+				"seed": 76481057,
+				"move": true,
+				"sort": true,
+				"by": "external"
+			}
+		},
+		{
+			"i": 172,
+			"gapMs": 434,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.4794341176748276,
+				"node": 0.25547034083865583,
+				"pos": 0.7883511073887348,
+				"del": false
+			}
+		},
+		{
+			"i": 21,
+			"gapMs": 888,
+			"user": {
+				"t": "create",
+				"dev": 2,
+				"name": 1
+			}
+		},
+		{
+			"i": 173,
+			"gapMs": 308,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 0,
+				"file": 0.396682929713279,
+				"from": 0.9680067347362638,
+				"to": 0.8037882898934186,
+				"seed": 1768315267
+			}
+		},
+		{
+			"i": 174,
+			"gapMs": 318,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.8243760068435222,
+				"node": 0.786935088224709,
+				"clear": true
+			}
+		},
+		{
+			"i": 175,
+			"gapMs": 85,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.8664529044181108,
+				"kind": "text",
+				"seed": 898904953
+			}
+		},
+		{
+			"i": 22,
+			"gapMs": 547,
+			"fault": {
+				"t": "relayDrain"
+			}
+		},
+		{
+			"i": 176,
+			"gapMs": 481,
+			"canvas": {
+				"t": "cResize",
+				"dev": 1,
+				"file": 0.2121772994287312,
+				"node": 0.14505110238678753
+			}
+		},
+		{
+			"i": 177,
+			"gapMs": 31,
+			"canvas": {
+				"t": "cBroken",
+				"dev": 2,
+				"file": 0.06261431844905019,
+				"seed": 2002401407,
+				"by": "user",
+				"kind": "truncate",
+				"fixMs": 15325
+			}
+		},
+		{
+			"i": 178,
+			"gapMs": 467,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 0,
+				"file": 0.6020587824750692,
+				"seed": 828965381,
+				"move": true,
+				"sort": true,
+				"by": "external"
+			}
+		},
+		{
+			"i": 23,
+			"gapMs": 922,
+			"user": {
+				"t": "type",
+				"dev": 2,
+				"view": 0.5269835419021547,
+				"pos": 0.8120279279537499,
+				"nl": true
+			}
+		},
+		{
+			"i": 179,
+			"gapMs": 421,
+			"canvas": {
+				"t": "cDeleteEdge",
+				"dev": 2,
+				"file": 0.5664679249748588,
+				"edge": 0.29269510065205395
+			}
+		},
+		{
+			"i": 180,
+			"gapMs": 380,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.5384435050655156,
+				"kind": "file",
+				"seed": 1596567262
+			}
+		},
+		{
+			"i": 181,
+			"gapMs": 290,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 0,
+				"file": 0.4829663303680718,
+				"from": 0.2252507912926376,
+				"to": 0.3429694625083357,
+				"seed": 1184387558
+			}
+		},
+		{
+			"i": 24,
+			"gapMs": 160,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.3616984346881509,
+				"pos": 0.4151715331245214,
+				"by": "external"
+			}
+		},
+		{
+			"i": 182,
+			"gapMs": 365,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.789759268052876,
+				"node": 0.0906261254567653
+			}
+		},
+		{
+			"i": 183,
+			"gapMs": 70,
+			"canvas": {
+				"t": "cColor",
+				"dev": 1,
+				"file": 0.12182004051283002,
+				"node": 0.791781374020502,
+				"clear": false
+			}
+		},
+		{
+			"i": 184,
+			"gapMs": 73,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.49991634977050126,
+				"node": 0.9182658607605845,
+				"clear": true
+			}
+		},
+		{
+			"i": 25,
+			"gapMs": 1171,
+			"user": {
+				"t": "create",
+				"dev": 2,
+				"name": 6
+			}
+		},
+		{
+			"i": 185,
+			"gapMs": 248,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.8908554131630808,
+				"node": 0.1961244677659124,
+				"pos": 0.4346615190152079,
+				"del": false
+			}
+		},
+		{
+			"i": 186,
+			"gapMs": 215,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.7616074783727527,
+				"target": "edge",
+				"pick": 0.7900327725801617,
+				"key": 1,
+				"del": false
+			}
+		},
+		{
+			"i": 187,
+			"gapMs": 158,
+			"canvas": {
+				"t": "cResize",
+				"dev": 1,
+				"file": 0.8959887693636119,
+				"node": 0.3284054745454341
+			}
+		},
+		{
+			"i": 26,
+			"gapMs": 405,
+			"user": {
+				"t": "paste",
+				"dev": 0,
+				"view": 0.5642147320322692,
+				"pos": 0.307340748840943,
+				"lines": 74
+			}
+		},
+		{
+			"i": 188,
+			"gapMs": 240,
+			"canvas": {
+				"t": "cResize",
+				"dev": 1,
+				"file": 0.3672248551156372,
+				"node": 0.47851003613322973
+			}
+		},
+		{
+			"i": 189,
+			"gapMs": 459,
+			"canvas": {
+				"t": "cResize",
+				"dev": 0,
+				"file": 0.8782657836563885,
+				"node": 0.7225864110514522
+			}
+		},
+		{
+			"i": 190,
+			"gapMs": 312,
+			"canvas": {
+				"t": "cProps",
+				"dev": 2,
+				"file": 0.5451861089095473,
+				"node": 0.9171671641524881
+			}
+		},
+		{
+			"i": 27,
+			"gapMs": 1454,
+			"fault": {
+				"t": "offline",
+				"dev": 2,
+				"durationMs": 115986
+			}
+		},
+		{
+			"i": 191,
+			"gapMs": 392,
+			"canvas": {
+				"t": "cDelete",
+				"dev": 1,
+				"file": 0.07871200796216726
+			}
+		},
+		{
+			"i": 192,
+			"gapMs": 231,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 1,
+				"file": 0.7382798681501299,
+				"edge": 0.6700626302044839,
+				"what": "color",
+				"pick": 0.26598794758319855
+			}
+		},
+		{
+			"i": 193,
+			"gapMs": 186,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.12909314618445933,
+				"target": "edge",
+				"pick": 0.9981333662290126,
+				"key": 0,
+				"del": false
+			}
+		},
+		{
+			"i": 194,
+			"gapMs": 90,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 1,
+				"file": 0.9928246082272381,
+				"seed": 677612688,
+				"move": false,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 28,
+			"gapMs": 673,
+			"user": {
+				"t": "mode",
+				"dev": 0,
+				"view": 0.2698912292253226
+			}
+		},
+		{
+			"i": 195,
+			"gapMs": 469,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.4798188437707722,
+				"node": 0.10208057379350066
+			}
+		},
+		{
+			"i": 196,
+			"gapMs": 424,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.03895089076831937,
+				"node": 0.6186811437364668,
+				"pos": 0.061566800344735384,
+				"del": false
+			}
+		},
+		{
+			"i": 197,
+			"gapMs": 28,
+			"canvas": {
+				"t": "cProps",
+				"dev": 0,
+				"file": 0.8257513721473515,
+				"node": 0.7679783287458122
+			}
+		},
+		{
+			"i": 29,
+			"gapMs": 1008,
+			"user": {
+				"t": "close",
+				"dev": 2,
+				"view": 0.35116123873740435
+			}
+		},
+		{
+			"i": 198,
+			"gapMs": 28,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.6855711159296334,
+				"node": 0.05695396987721324,
+				"pos": 0.058424937538802624,
+				"del": false
+			}
+		},
+		{
+			"i": 199,
+			"gapMs": 97,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.011705786921083927,
+				"node": 0.2660318415146321,
+				"clear": false
+			}
+		},
+		{
+			"i": 200,
+			"gapMs": 20,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 2,
+				"file": 0.19986582105048,
+				"node": 0.46922254003584385,
+				"front": false
+			}
+		},
+		{
+			"i": 30,
+			"gapMs": 450,
+			"fault": {
+				"t": "ioFail",
+				"dev": 1,
+				"ops": 1
+			}
+		},
+		{
+			"i": 201,
+			"gapMs": 411,
+			"canvas": {
+				"t": "cResize",
+				"dev": 1,
+				"file": 0.3645962479058653,
+				"node": 0.28167676785960793
+			}
+		},
+		{
+			"i": 202,
+			"gapMs": 104,
+			"canvas": {
+				"t": "cColor",
+				"dev": 0,
+				"file": 0.6883855289779603,
+				"node": 0.346603344893083,
+				"clear": false
+			}
+		},
+		{
+			"i": 203,
+			"gapMs": 441,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.8921425850130618,
+				"target": "root",
+				"pick": 0.35707165068015456,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 31,
+			"gapMs": 1284,
+			"user": {
+				"t": "switch",
+				"dev": 1,
+				"view": 0.11380443768575788,
+				"file": 0.41320929024368525
+			}
+		},
+		{
+			"i": 204,
+			"gapMs": 399,
+			"canvas": {
+				"t": "cResize",
+				"dev": 0,
+				"file": 0.8152888596523553,
+				"node": 0.5585584978107363
+			}
+		},
+		{
+			"i": 205,
+			"gapMs": 291,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.9551703126635402,
+				"kind": "text",
+				"seed": 466299181
+			}
+		},
+		{
+			"i": 206,
+			"gapMs": 361,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 2,
+				"file": 0.16521724010817707,
+				"node": 0.8729657616931945,
+				"front": false
+			}
+		},
+		{
+			"i": 32,
+			"gapMs": 1291,
+			"user": {
+				"t": "type",
+				"dev": 2,
+				"view": 0.021453067660331726,
+				"pos": 0.4570288073737174,
+				"nl": false
+			}
+		},
+		{
+			"i": 207,
+			"gapMs": 258,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 1,
+				"file": 0.2737114876508713,
+				"node": 0.4242709972895682
+			}
+		},
+		{
+			"i": 208,
+			"gapMs": 36,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.10700681409798563,
+				"node": 0.7567176469601691,
+				"pos": 0.25159219559282064,
+				"del": false
+			}
+		},
+		{
+			"i": 209,
+			"gapMs": 445,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.5333030307665467,
+				"node": 0.0805189460515976
+			}
+		},
+		{
+			"i": 33,
+			"gapMs": 546,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 3
+			}
+		},
+		{
+			"i": 210,
+			"gapMs": 0,
+			"user": {
+				"t": "attachRename",
+				"dev": 0,
+				"file": 0.6370843653567135,
+				"name": 3
+			}
+		},
+		{
+			"i": 211,
+			"gapMs": 479,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.5088498471304774,
+				"node": 0.19849882973358035
+			}
+		},
+		{
+			"i": 212,
+			"gapMs": 74,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.023981786565855145,
+				"kind": "text",
+				"seed": 1124347457
+			}
+		},
+		{
+			"i": 213,
+			"gapMs": 81,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 1,
+				"file": 0.21567101310938597,
+				"target": "node",
+				"pick": 0.12291019945405424,
+				"key": 1,
+				"del": false
+			}
+		},
+		{
+			"i": 34,
+			"gapMs": 130,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.44585924316197634,
+				"pos": 0.9471884628292173,
+				"nl": false
+			}
+		},
+		{
+			"i": 214,
+			"gapMs": 284,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 1,
+				"file": 0.8865754073485732,
+				"target": "node",
+				"pick": 0.23564413376152515,
+				"key": 3,
+				"del": true
+			}
+		},
+		{
+			"i": 215,
+			"gapMs": 370,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 1,
+				"file": 0.5934243106748909,
+				"kind": "text",
+				"seed": 752522988
+			}
+		},
+		{
+			"i": 216,
+			"gapMs": 183,
+			"canvas": {
+				"t": "cResize",
+				"dev": 0,
+				"file": 0.02997660473920405,
+				"node": 0.36698329728096724
+			}
+		},
+		{
+			"i": 35,
+			"gapMs": 933,
+			"fault": {
+				"t": "offline",
+				"dev": 2,
+				"durationMs": 51097
+			}
+		},
+		{
+			"i": 217,
+			"gapMs": 83,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 1,
+				"file": 0.31812681164592505,
+				"edge": 0.8622131312731653,
+				"what": "rewire",
+				"pick": 0.9506388776935637
+			}
+		},
+		{
+			"i": 218,
+			"gapMs": 159,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.24712225166149437,
+				"node": 0.08403800195083022,
+				"pos": 0.31940773711539805,
+				"del": false
+			}
+		},
+		{
+			"i": 219,
+			"gapMs": 27,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 2,
+				"file": 0.28769840276800096,
+				"edge": 0.326065294444561,
+				"what": "rewire",
+				"pick": 0.8480581135954708
+			}
+		},
+		{
+			"i": 36,
+			"gapMs": 432,
+			"user": {
+				"t": "open",
+				"dev": 2,
+				"file": 0.9295521683525294
+			}
+		},
+		{
+			"i": 220,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 1,
+				"name": 3,
+				"size": 247
+			}
+		},
+		{
+			"i": 221,
+			"gapMs": 159,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.42630178201943636,
+				"node": 0.9315049259457737,
+				"pos": 0.5578010531608015,
+				"del": false
+			}
+		},
+		{
+			"i": 222,
+			"gapMs": 256,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.2967475501354784,
+				"node": 0.2790534538216889
+			}
+		},
+		{
+			"i": 223,
+			"gapMs": 450,
+			"canvas": {
+				"t": "cColor",
+				"dev": 0,
+				"file": 0.053164536133408546,
+				"node": 0.8177973676938564,
+				"clear": false
+			}
+		},
+		{
+			"i": 37,
+			"gapMs": 583,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.3073086393997073,
+				"pos": 0.7050150944851339,
+				"nl": false
+			}
+		},
+		{
+			"i": 224,
+			"gapMs": 308,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 2,
+				"file": 0.7079589746426791,
+				"from": 0.38320561219006777,
+				"to": 0.14088665321469307,
+				"seed": 972569766
+			}
+		},
+		{
+			"i": 225,
+			"gapMs": 123,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 2,
+				"file": 0.026035762624815106,
+				"edge": 0.5808110348880291,
+				"what": "sides",
+				"pick": 0.12917347671464086
+			}
+		},
+		{
+			"i": 226,
+			"gapMs": 221,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 0,
+				"file": 0.25329808122478426,
+				"seed": 1533867001,
+				"move": true,
+				"sort": false,
+				"by": "external"
+			}
+		},
+		{
+			"i": 38,
+			"gapMs": 1122,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.6779581313021481
+			}
+		},
+		{
+			"i": 227,
+			"gapMs": 100,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.21754499478265643,
+				"node": 0.026284945430234075
+			}
+		},
+		{
+			"i": 228,
+			"gapMs": 152,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.9276261059567332,
+				"node": 0.9335321774706244,
+				"pos": 0.4775064259301871,
+				"del": false
+			}
+		},
+		{
+			"i": 229,
+			"gapMs": 327,
+			"canvas": {
+				"t": "cColor",
+				"dev": 0,
+				"file": 0.3911723156925291,
+				"node": 0.2536539037246257,
+				"clear": false
+			}
+		},
+		{
+			"i": 39,
+			"gapMs": 543,
+			"user": {
+				"t": "mode",
+				"dev": 2,
+				"view": 0.28013355704024434
+			}
+		},
+		{
+			"i": 230,
+			"gapMs": 126,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.957557360175997,
+				"node": 0.704644527984783,
+				"pos": 0.48419976816512644,
+				"del": true
+			}
+		},
+		{
+			"i": 231,
+			"gapMs": 105,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.8239100493956357,
+				"node": 0.9026163825765252,
+				"pos": 0.019373765448108315,
+				"del": true
+			}
+		},
+		{
+			"i": 232,
+			"gapMs": 78,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.7129969203379005,
+				"node": 0.5730942240916193,
+				"clear": true
+			}
+		},
+		{
+			"i": 40,
+			"gapMs": 1016,
+			"user": {
+				"t": "close",
+				"dev": 2,
+				"view": 0.23040798539295793
+			}
+		},
+		{
+			"i": 233,
+			"gapMs": 212,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.17929414985701442,
+				"node": 0.3479387166444212
+			}
+		},
+		{
+			"i": 234,
+			"gapMs": 433,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 1,
+				"file": 0.1440848542843014,
+				"edge": 0.7708408059552312,
+				"what": "color",
+				"pick": 0.29470019903965294
+			}
+		},
+		{
+			"i": 235,
+			"gapMs": 157,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 1,
+				"file": 0.48657769383862615,
+				"seed": 1205250599,
+				"move": true,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 41,
+			"gapMs": 222,
+			"fault": {
+				"t": "relayRestart"
+			}
+		},
+		{
+			"i": 236,
+			"gapMs": 366,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.28412933996878564,
+				"node": 0.14399247337132692
+			}
+		},
+		{
+			"i": 237,
+			"gapMs": 334,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.6990374671295285,
+				"target": "edge",
+				"pick": 0.17550549772568047,
+				"key": 1,
+				"del": false
+			}
+		},
+		{
+			"i": 238,
+			"gapMs": 257,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 0,
+				"file": 0.19404142699204385,
+				"from": 0.8638100002426654,
+				"to": 0.6410782544407994,
+				"seed": 335257664
+			}
+		},
+		{
+			"i": 42,
+			"gapMs": 339,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.38041092082858086,
+				"pos": 0.28132849326357245,
+				"by": "external"
+			}
+		},
+		{
+			"i": 239,
+			"gapMs": 135,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.7371533473487943,
+				"node": 0.7784842876717448,
+				"pos": 0.975754973012954,
+				"del": false
+			}
+		},
+		{
+			"i": 240,
+			"gapMs": 323,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 1,
+				"file": 0.42122570611536503,
+				"edge": 0.9307816941291094,
+				"what": "color",
+				"pick": 0.3437321321107447
+			}
+		},
+		{
+			"i": 241,
+			"gapMs": 202,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.1716080845799297,
+				"node": 0.5184027864597738
+			}
+		},
+		{
+			"i": 43,
+			"gapMs": 1482,
+			"user": {
+				"t": "close",
+				"dev": 1,
+				"view": 0.7187282494269311
+			}
+		},
+		{
+			"i": 242,
+			"gapMs": 272,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.6098299766890705,
+				"node": 0.5980341555550694,
+				"pos": 0.498262629378587,
+				"del": false
+			}
+		},
+		{
+			"i": 243,
+			"gapMs": 388,
+			"canvas": {
+				"t": "cProps",
+				"dev": 2,
+				"file": 0.3698716349899769,
+				"node": 0.05761243007145822
+			}
+		},
+		{
+			"i": 244,
+			"gapMs": 130,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 1,
+				"file": 0.07088455813936889,
+				"node": 0.8838339056819677,
+				"pick": 0.23926326213404536
+			}
+		},
+		{
+			"i": 44,
+			"gapMs": 622,
+			"user": {
+				"t": "diskDeleteToken",
+				"dev": 2,
+				"file": 0.13460452714934945,
+				"pick": 0.5867787231691182,
+				"by": "external"
+			}
+		},
+		{
+			"i": 245,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 1,
+				"name": 2,
+				"size": 1136
+			}
+		},
+		{
+			"i": 246,
+			"gapMs": 201,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.6761996927671134,
+				"node": 0.7057375607546419
+			}
+		},
+		{
+			"i": 247,
+			"gapMs": 68,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.3161894616205245,
+				"node": 0.47805710486136377,
+				"front": true
+			}
+		},
+		{
+			"i": 248,
+			"gapMs": 445,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 1,
+				"file": 0.9914524229243398,
+				"seed": 1979060094,
+				"move": false,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 45,
+			"gapMs": 182,
+			"fault": {
+				"t": "ioFail",
+				"dev": 1,
+				"ops": 1
+			}
+		},
+		{
+			"i": 249,
+			"gapMs": 3,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 1,
+				"file": 0.020670837489888072,
+				"target": "edge",
+				"pick": 0.788718456402421,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 250,
+			"gapMs": 367,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.9447564601432532,
+				"target": "node",
+				"pick": 0.2331560559105128,
+				"key": 1,
+				"del": true
+			}
+		},
+		{
+			"i": 251,
+			"gapMs": 416,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.3672530627809465,
+				"node": 0.043076605536043644,
+				"front": false
+			}
+		},
+		{
+			"i": 46,
+			"gapMs": 448,
+			"fault": {
+				"t": "background",
+				"dev": 1,
+				"event": "pagehide",
+				"durationMs": 25035
+			}
+		},
+		{
+			"i": 252,
+			"gapMs": 85,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.5347518131602556,
+				"node": 0.8190707715693861,
+				"clear": false
+			}
+		},
+		{
+			"i": 253,
+			"gapMs": 19,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.7420853956136853,
+				"node": 0.7124367929063737,
+				"pos": 0.5945317898876965,
+				"del": false
+			}
+		},
+		{
+			"i": 254,
+			"gapMs": 186,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.9192589521408081,
+				"kind": "file",
+				"seed": 286909374
+			}
+		},
+		{
+			"i": 47,
+			"gapMs": 1082,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.9405309648718685,
+				"pos": 0.386255280347541,
+				"by": "user"
+			}
+		},
+		{
+			"i": 255,
+			"gapMs": 442,
+			"canvas": {
+				"t": "cProps",
+				"dev": 2,
+				"file": 0.3338435471523553,
+				"node": 0.7662449104245752
+			}
+		},
+		{
+			"i": 256,
+			"gapMs": 416,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 0,
+				"file": 0.0825625341385603,
+				"node": 0.6487882100045681,
+				"pick": 0.7655764727387577
+			}
+		},
+		{
+			"i": 257,
+			"gapMs": 79,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.7012740094214678,
+				"node": 0.6462665097787976,
+				"front": false
+			}
+		},
+		{
+			"i": 48,
+			"gapMs": 927,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.21701059327460825,
+				"pos": 0.11233483604155481,
+				"by": "user"
+			}
+		},
+		{
+			"i": 258,
+			"gapMs": 247,
+			"canvas": {
+				"t": "cProps",
+				"dev": 0,
+				"file": 0.17391999578103423,
+				"node": 0.29813392204232514
+			}
+		},
+		{
+			"i": 259,
+			"gapMs": 493,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 1,
+				"file": 0.20163933257572353,
+				"from": 0.6277227993123233,
+				"to": 0.5276827292982489,
+				"seed": 1960035336
+			}
+		},
+		{
+			"i": 260,
+			"gapMs": 164,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 1,
+				"file": 0.9069894554559141,
+				"kind": "link",
+				"seed": 1088700327
+			}
+		},
+		{
+			"i": 49,
+			"gapMs": 1417,
+			"fault": {
+				"t": "relayRestart"
+			}
+		},
+		{
+			"i": 261,
+			"gapMs": 307,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.8523361866828054,
+				"node": 0.8864019345492125,
+				"front": false
+			}
+		},
+		{
+			"i": 262,
+			"gapMs": 204,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.6393252059351653,
+				"node": 0.10319875064305961,
+				"clear": false
+			}
+		},
+		{
+			"i": 263,
+			"gapMs": 212,
+			"canvas": {
+				"t": "cResize",
+				"dev": 2,
+				"file": 0.8800349626690149,
+				"node": 0.2595108416862786
+			}
+		},
+		{
+			"i": 50,
+			"gapMs": 513,
+			"user": {
+				"t": "diskInsert",
+				"dev": 0,
+				"file": 0.6811122326180339,
+				"pos": 0.759531032294035,
+				"by": "external"
+			}
+		},
+		{
+			"i": 264,
+			"gapMs": 355,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.7041305724997073,
+				"node": 0.374541855417192
+			}
+		},
+		{
+			"i": 265,
+			"gapMs": 349,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.2713101163972169,
+				"node": 0.7600362044759095
+			}
+		},
+		{
+			"i": 266,
+			"gapMs": 350,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.6021811095997691,
+				"target": "node",
+				"pick": 0.3252043854445219,
+				"key": 1,
+				"del": false
+			}
+		},
+		{
+			"i": 267,
+			"gapMs": 337,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.33997015096247196,
+				"node": 0.5864549707621336,
+				"pos": 0.32851821673102677,
+				"del": false
+			}
+		},
+		{
+			"i": 51,
+			"gapMs": 1005,
+			"user": {
+				"t": "diskDeleteToken",
+				"dev": 0,
+				"file": 0.5049891555681825,
+				"pick": 0.965874140849337,
+				"by": "user"
+			}
+		},
+		{
+			"i": 268,
+			"gapMs": 59,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.12086995644494891,
+				"node": 0.24657094851136208
+			}
+		},
+		{
+			"i": 269,
+			"gapMs": 50,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.06235999916680157,
+				"node": 0.9599582948721945
+			}
+		},
+		{
+			"i": 270,
+			"gapMs": 14,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.5108093300368637,
+				"node": 0.33829100197181106,
+				"pos": 0.9568788965698332,
+				"del": true
+			}
+		},
+		{
+			"i": 271,
+			"gapMs": 199,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 1,
+				"file": 0.6388575881719589,
+				"node": 0.19121564691886306
+			}
+		},
+		{
+			"i": 52,
+			"gapMs": 1236,
+			"user": {
+				"t": "open",
+				"dev": 0,
+				"file": 0.9108407851308584
+			}
+		},
+		{
+			"i": 272,
+			"gapMs": 497,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.8771882206201553,
+				"node": 0.7070964532904327,
+				"pos": 0.9195081221405417,
+				"del": true
+			}
+		},
+		{
+			"i": 273,
+			"gapMs": 261,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 1,
+				"file": 0.5642928485758603,
+				"kind": "text",
+				"seed": 1116489835
+			}
+		},
+		{
+			"i": 274,
+			"gapMs": 405,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.5967523565050215,
+				"node": 0.8812452657148242,
+				"pos": 0.7186627818737179,
+				"del": false
+			}
+		},
+		{
+			"i": 53,
+			"gapMs": 1431,
+			"fault": {
+				"t": "ioFail",
+				"dev": 2,
+				"ops": 2
+			}
+		},
+		{
+			"i": 275,
+			"gapMs": 0,
+			"user": {
+				"t": "attachRename",
+				"dev": 1,
+				"file": 0.6224348547402769,
+				"name": 2
+			}
+		},
+		{
+			"i": 276,
+			"gapMs": 26,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.9968527348246425,
+				"node": 0.24969148659147322,
+				"pos": 0.3218954810872674,
+				"del": false
+			}
+		},
+		{
+			"i": 277,
+			"gapMs": 158,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.6555736113805324,
+				"edge": 0.8759586887899786,
+				"what": "color",
+				"pick": 0.16719194292090833
+			}
+		},
+		{
+			"i": 278,
+			"gapMs": 125,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.12269895267672837,
+				"node": 0.4053317524958402,
+				"pos": 0.10461280192248523,
+				"del": false
+			}
+		},
+		{
+			"i": 54,
+			"gapMs": 1370,
+			"user": {
+				"t": "close",
+				"dev": 2,
+				"view": 0.22431870899163187
+			}
+		},
+		{
+			"i": 279,
+			"gapMs": 91,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 0,
+				"file": 0.37039828789420426,
+				"seed": 343762616,
+				"move": true,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 280,
+			"gapMs": 354,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.2447161020245403,
+				"node": 0.7824150009546429
+			}
+		},
+		{
+			"i": 281,
+			"gapMs": 29,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.7649917935486883,
+				"target": "node",
+				"pick": 0.7204362922348082,
+				"key": 0,
+				"del": false
+			}
+		},
+		{
+			"i": 55,
+			"gapMs": 981,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.8109874203801155,
+				"pos": 0.08267843071371317,
+				"nl": false
+			}
+		},
+		{
+			"i": 282,
+			"gapMs": 380,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.33172711939550936,
+				"kind": "text",
+				"seed": 1570276312
+			}
+		},
+		{
+			"i": 283,
+			"gapMs": 479,
+			"canvas": {
+				"t": "cColor",
+				"dev": 1,
+				"file": 0.5375954986084253,
+				"node": 0.6227764908690006,
+				"clear": false
+			}
+		},
+		{
+			"i": 284,
+			"gapMs": 364,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.13562722341157496,
+				"node": 0.9820491962600499,
+				"pos": 0.3281426173634827,
+				"del": true
+			}
+		},
+		{
+			"i": 56,
+			"gapMs": 207,
+			"user": {
+				"t": "paste",
+				"dev": 2,
+				"view": 0.9656662945635617,
+				"pos": 0.9310177373699844,
+				"lines": 42
+			}
+		},
+		{
+			"i": 285,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 2,
+				"name": 2,
+				"size": 1260
+			}
+		},
+		{
+			"i": 286,
+			"gapMs": 369,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.08066124143078923,
+				"target": "root",
+				"pick": 0.06983500462956727,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 287,
+			"gapMs": 348,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.47029295936226845,
+				"node": 0.7325985128991306
+			}
+		},
+		{
+			"i": 288,
+			"gapMs": 58,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 1,
+				"file": 0.5905975739005953,
+				"seed": 848085773,
+				"move": false,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 57,
+			"gapMs": 1147,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 1
+			}
+		},
+		{
+			"i": 289,
+			"gapMs": 218,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.8484137165360153,
+				"node": 0.9009109325706959
+			}
+		},
+		{
+			"i": 290,
+			"gapMs": 203,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 2,
+				"file": 0.7976580369286239,
+				"node": 0.2242963146418333,
+				"front": false
+			}
+		},
+		{
+			"i": 291,
+			"gapMs": 396,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 1,
+				"file": 0.47419532225467265,
+				"seed": 659954388,
+				"move": false,
+				"sort": false,
+				"by": "external"
+			}
+		},
+		{
+			"i": 58,
+			"gapMs": 321,
+			"fault": {
+				"t": "relayDrain"
+			}
+		},
+		{
+			"i": 292,
+			"gapMs": 429,
+			"canvas": {
+				"t": "cResize",
+				"dev": 0,
+				"file": 0.8874253067187965,
+				"node": 0.2535037745255977
+			}
+		},
+		{
+			"i": 293,
+			"gapMs": 492,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.5217725944239646,
+				"node": 0.7992908761370927,
+				"pos": 0.6032675970345736,
+				"del": false
+			}
+		},
+		{
+			"i": 294,
+			"gapMs": 442,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.07213983871042728,
+				"node": 0.4640789129771292,
+				"pos": 0.19282724289223552,
+				"del": true
+			}
+		},
+		{
+			"i": 59,
+			"gapMs": 1085,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.5619914855342358,
+				"pos": 0.35170268220826983,
+				"nl": false
+			}
+		},
+		{
+			"i": 295,
+			"gapMs": 0,
+			"user": {
+				"t": "snapshot",
+				"dev": 0
+			}
+		},
+		{
+			"i": 296,
+			"gapMs": 307,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.8486875309608877,
+				"target": "edge",
+				"pick": 0.8680293003562838,
+				"key": 1,
+				"del": false
+			}
+		},
+		{
+			"i": 297,
+			"gapMs": 29,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 2,
+				"file": 0.2658239870797843,
+				"target": "root",
+				"pick": 0.41010673088021576,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 298,
+			"gapMs": 245,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 0,
+				"file": 0.8362958861980587,
+				"node": 0.26215468090958893
+			}
+		},
+		{
+			"i": 60,
+			"gapMs": 83,
+			"user": {
+				"t": "type",
+				"dev": 2,
+				"view": 0.16217366908676922,
+				"pos": 0.17459500022232533,
+				"nl": false
+			}
+		},
+		{
+			"i": 299,
+			"gapMs": 297,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 2,
+				"file": 0.7597576607950032,
+				"target": "node",
+				"pick": 0.6991372853517532,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 300,
+			"gapMs": 357,
+			"canvas": {
+				"t": "cProps",
+				"dev": 2,
+				"file": 0.2881937948986888,
+				"node": 0.3331915831658989
+			}
+		},
+		{
+			"i": 301,
+			"gapMs": 402,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.13852450344711542,
+				"node": 0.5407943995669484,
+				"pos": 0.6120050300378352,
+				"del": true
+			}
+		},
+		{
+			"i": 61,
+			"gapMs": 1085,
+			"fault": {
+				"t": "background",
+				"dev": 0,
+				"event": "freeze",
+				"durationMs": 9561
+			}
+		},
+		{
+			"i": 302,
+			"gapMs": 242,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 2,
+				"file": 0.3853098158724606,
+				"edge": 0.8961854563094676,
+				"what": "label",
+				"pick": 0.04354562028311193
+			}
+		},
+		{
+			"i": 303,
+			"gapMs": 106,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.3617056894581765,
+				"edge": 0.05516897048801184,
+				"what": "sides",
+				"pick": 0.15276382747106254
+			}
+		},
+		{
+			"i": 304,
+			"gapMs": 234,
+			"canvas": {
+				"t": "cDeleteEdge",
+				"dev": 2,
+				"file": 0.4700286127626896,
+				"edge": 0.17513833474367857
+			}
+		},
+		{
+			"i": 62,
+			"gapMs": 474,
+			"user": {
+				"t": "rename",
+				"dev": 1,
+				"file": 0.6753546465188265,
+				"name": 0
+			}
+		},
+		{
+			"i": 305,
+			"gapMs": 28,
+			"canvas": {
+				"t": "cDeleteEdge",
+				"dev": 1,
+				"file": 0.25540945399552584,
+				"edge": 0.41394323064014316
+			}
+		},
+		{
+			"i": 306,
+			"gapMs": 22,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.2542826218996197,
+				"node": 0.7867730064317584
+			}
+		},
+		{
+			"i": 307,
+			"gapMs": 430,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 0,
+				"file": 0.004853518214076757,
+				"node": 0.955618379637599,
+				"pick": 0.4198271604254842
+			}
+		},
+		{
+			"i": 63,
+			"gapMs": 270,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.4909803024493158
+			}
+		},
+		{
+			"i": 308,
+			"gapMs": 19,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.31443205825053155,
+				"node": 0.47437167493626475
+			}
+		},
+		{
+			"i": 309,
+			"gapMs": 289,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 0,
+				"file": 0.21019500540569425,
+				"node": 0.3672570954076946
+			}
+		},
+		{
+			"i": 310,
+			"gapMs": 267,
+			"canvas": {
+				"t": "cResize",
+				"dev": 2,
+				"file": 0.926725223660469,
+				"node": 0.5255060021299869
+			}
+		},
+		{
+			"i": 311,
+			"gapMs": 421,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.5503187198191881,
+				"kind": "text",
+				"seed": 1742070229
+			}
+		},
+		{
+			"i": 64,
+			"gapMs": 42,
+			"fault": {
+				"t": "background",
+				"dev": 0,
+				"event": "freeze",
+				"durationMs": 3391
+			}
+		},
+		{
+			"i": 312,
+			"gapMs": 376,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 1,
+				"file": 0.7289519303012639,
+				"kind": "text",
+				"seed": 927290006
+			}
+		},
+		{
+			"i": 313,
+			"gapMs": 74,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.5731860490050167,
+				"node": 0.5225838383194059,
+				"front": false
+			}
+		},
+		{
+			"i": 314,
+			"gapMs": 278,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.6861148732714355,
+				"node": 0.8838075494859368,
+				"pos": 0.8098055382724851,
+				"del": true
+			}
+		},
+		{
+			"i": 65,
+			"gapMs": 47,
+			"fault": {
+				"t": "offline",
+				"dev": 2,
+				"durationMs": 22282
+			}
+		},
+		{
+			"i": 315,
+			"gapMs": 383,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 1,
+				"file": 0.9336679400876164,
+				"from": 0.9530736890155822,
+				"to": 0.08756184251978993,
+				"seed": 1456821626
+			}
+		},
+		{
+			"i": 316,
+			"gapMs": 217,
+			"canvas": {
+				"t": "cProps",
+				"dev": 1,
+				"file": 0.172618672484532,
+				"node": 0.27840837091207504
+			}
+		},
+		{
+			"i": 317,
+			"gapMs": 249,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 0,
+				"file": 0.3123813185375184,
+				"seed": 696907889,
+				"move": true,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 66,
+			"gapMs": 121,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.729033664567396,
+				"pos": 0.4950576778501272,
+				"nl": true
+			}
+		},
+		{
+			"i": 318,
+			"gapMs": 51,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.7984619354829192,
+				"node": 0.7061842086259276,
+				"front": false
+			}
+		},
+		{
+			"i": 319,
+			"gapMs": 19,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.45181797514669597,
+				"kind": "text",
+				"seed": 1483859377
+			}
+		},
+		{
+			"i": 320,
+			"gapMs": 159,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.8438421033788472,
+				"node": 0.8288299171254039,
+				"pos": 0.48302967892959714,
+				"del": false
+			}
+		},
+		{
+			"i": 67,
+			"gapMs": 1412,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.5701117475982755,
+				"pos": 0.28780351765453815,
+				"nl": false
+			}
+		},
+		{
+			"i": 321,
+			"gapMs": 223,
+			"canvas": {
+				"t": "cColor",
+				"dev": 0,
+				"file": 0.24689687765203416,
+				"node": 0.2294657346792519,
+				"clear": false
+			}
+		},
+		{
+			"i": 322,
+			"gapMs": 297,
+			"canvas": {
+				"t": "cColor",
+				"dev": 0,
+				"file": 0.967753536067903,
+				"node": 0.04462678311392665,
+				"clear": false
+			}
+		},
+		{
+			"i": 323,
+			"gapMs": 46,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 2,
+				"file": 0.20744186220690608,
+				"node": 0.09088354464620352
+			}
+		},
+		{
+			"i": 324,
+			"gapMs": 74,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.05981505708768964,
+				"kind": "text",
+				"seed": 105972078
+			}
+		},
+		{
+			"i": 68,
+			"gapMs": 418,
+			"user": {
+				"t": "open",
+				"dev": 2,
+				"file": 0.30786185269244015
+			}
+		},
+		{
+			"i": 325,
+			"gapMs": 374,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 2,
+				"file": 0.9042207750026137,
+				"node": 0.3992954520508647
+			}
+		},
+		{
+			"i": 326,
+			"gapMs": 274,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.20270400634035468,
+				"kind": "text",
+				"seed": 1172250171
+			}
+		},
+		{
+			"i": 327,
+			"gapMs": 349,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.6105747539550066,
+				"kind": "file",
+				"seed": 1407033641
+			}
+		},
+		{
+			"i": 69,
+			"gapMs": 892,
+			"user": {
+				"t": "switch",
+				"dev": 1,
+				"view": 0.6024675762746483,
+				"file": 0.679938395274803
+			}
+		},
+		{
+			"i": 328,
+			"gapMs": 152,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 1,
+				"file": 0.9731489713303745,
+				"kind": "text",
+				"seed": 76957718
+			}
+		},
+		{
+			"i": 329,
+			"gapMs": 480,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.7436711895279586,
+				"node": 0.45410416135564446,
+				"pos": 0.6692524224054068,
+				"del": true
+			}
+		},
+		{
+			"i": 330,
+			"gapMs": 81,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.030890153953805566,
+				"kind": "file",
+				"seed": 43875709
+			}
+		},
+		{
+			"i": 70,
+			"gapMs": 158,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.21441131155006588,
+				"pos": 0.7038770199287683,
+				"nl": false
+			}
+		},
+		{
+			"i": 331,
+			"gapMs": 395,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.9118559819180518,
+				"node": 0.6013175977859646,
+				"clear": false
+			}
+		},
+		{
+			"i": 332,
+			"gapMs": 71,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.25565591477788985,
+				"node": 0.9005907026585191,
+				"pos": 0.3537604899611324,
+				"del": false
+			}
+		},
+		{
+			"i": 333,
+			"gapMs": 305,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.05863860575482249,
+				"node": 0.5728252760600299,
+				"pos": 0.968550261342898,
+				"del": false
+			}
+		},
+		{
+			"i": 334,
+			"gapMs": 376,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 0,
+				"file": 0.011741390451788902,
+				"node": 0.6423324297647923,
+				"front": false
+			}
+		},
+		{
+			"i": 71,
+			"gapMs": 576,
+			"user": {
+				"t": "create",
+				"dev": 0,
+				"name": 0
+			}
+		},
+		{
+			"i": 335,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 0,
+				"file": 0,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 336,
+			"gapMs": 410,
+			"canvas": {
+				"t": "cColor",
+				"dev": 0,
+				"file": 0.20390950329601765,
+				"node": 0.3450603289529681,
+				"clear": false
+			}
+		},
+		{
+			"i": 337,
+			"gapMs": 483,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.24656336149200797,
+				"node": 0.1704651857726276,
+				"pos": 0.7858057089615613,
+				"del": true
+			}
+		},
+		{
+			"i": 338,
+			"gapMs": 210,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.4337245256174356,
+				"node": 0.717994901817292
+			}
+		},
+		{
+			"i": 72,
+			"gapMs": 666,
+			"user": {
+				"t": "mode",
+				"dev": 0,
+				"view": 0.6960401951801032
+			}
+		},
+		{
+			"i": 339,
+			"gapMs": 0,
+			"user": {
+				"t": "snapshot",
+				"dev": 2
+			}
+		},
+		{
+			"i": 340,
+			"gapMs": 18,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 2,
+				"file": 0.3003833363763988,
+				"node": 0.8241876275278628
+			}
+		},
+		{
+			"i": 341,
+			"gapMs": 497,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 1,
+				"file": 0.6414877336937934,
+				"node": 0.14911503810435534,
+				"pick": 0.061095711309462786
+			}
+		},
+		{
+			"i": 342,
+			"gapMs": 337,
+			"canvas": {
+				"t": "cResize",
+				"dev": 0,
+				"file": 0.28870412334799767,
+				"node": 0.9960140564944595
+			}
+		},
+		{
+			"i": 73,
+			"gapMs": 430,
+			"user": {
+				"t": "type",
+				"dev": 2,
+				"view": 0.8617030668538064,
+				"pos": 0.5379208025988191,
+				"nl": false
+			}
+		},
+		{
+			"i": 343,
+			"gapMs": 70,
+			"canvas": {
+				"t": "cResize",
+				"dev": 1,
+				"file": 0.3284137344453484,
+				"node": 0.5336650314275175
+			}
+		},
+		{
+			"i": 344,
+			"gapMs": 37,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.21278037852607667,
+				"node": 0.6885028404649347,
+				"front": true
+			}
+		},
+		{
+			"i": 345,
+			"gapMs": 344,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 2,
+				"file": 0.8229786967858672,
+				"target": "node",
+				"pick": 0.6198263557162136,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 74,
+			"gapMs": 503,
+			"fault": {
+				"t": "dailyLimit",
+				"durationMs": 38771
+			}
+		},
+		{
+			"i": 346,
+			"gapMs": 211,
+			"canvas": {
+				"t": "cBroken",
+				"dev": 1,
+				"file": 0.2918670354411006,
+				"seed": 1514937116,
+				"by": "user",
+				"kind": "dangling",
+				"fixMs": 3831
+			}
+		},
+		{
+			"i": 347,
+			"gapMs": 156,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 2,
+				"file": 0.012756789335981011,
+				"node": 0.5200038070324808,
+				"front": false
+			}
+		},
+		{
+			"i": 348,
+			"gapMs": 450,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 1,
+				"file": 0.23686740407720208,
+				"target": "node",
+				"pick": 0.2994974984321743,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 349,
+			"gapMs": 229,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.3449979489669204,
+				"node": 0.5297622524667531
+			}
+		},
+		{
+			"i": 75,
+			"gapMs": 240,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.7493243524804711
+			}
+		},
+		{
+			"i": 350,
+			"gapMs": 352,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.8709479488898069,
+				"edge": 0.7344984964001924,
+				"what": "rewire",
+				"pick": 0.6449387879110873
+			}
+		},
+		{
+			"i": 351,
+			"gapMs": 488,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 1,
+				"file": 0.6890754546038806,
+				"node": 0.010050058364868164,
+				"pick": 0.8041482935659587
+			}
+		},
+		{
+			"i": 352,
+			"gapMs": 167,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.5613658952061087,
+				"node": 0.7207598257809877
+			}
+		},
+		{
+			"i": 76,
+			"gapMs": 852,
+			"fault": {
+				"t": "relayDrain"
+			}
+		},
+		{
+			"i": 353,
+			"gapMs": 79,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.3351214381400496,
+				"kind": "group",
+				"seed": 137152878
+			}
+		},
+		{
+			"i": 354,
+			"gapMs": 350,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.05160963931120932,
+				"node": 0.270175788551569
+			}
+		},
+		{
+			"i": 355,
+			"gapMs": 306,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.5841344485525042,
+				"node": 0.9667576614301652,
+				"pos": 0.6137730055488646,
+				"del": false
+			}
+		},
+		{
+			"i": 77,
+			"gapMs": 978,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.7380561269819736,
+				"pos": 0.5222563641145825,
+				"nl": false
+			}
+		},
+		{
+			"i": 356,
+			"gapMs": 475,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.834747890708968,
+				"node": 0.2682736162096262,
+				"front": true
+			}
+		},
+		{
+			"i": 357,
+			"gapMs": 128,
+			"canvas": {
+				"t": "cDeleteEdge",
+				"dev": 1,
+				"file": 0.1866613042075187,
+				"edge": 0.6822826724965125
+			}
+		},
+		{
+			"i": 358,
+			"gapMs": 98,
+			"canvas": {
+				"t": "cResize",
+				"dev": 1,
+				"file": 0.05545210372656584,
+				"node": 0.4840129853691906
+			}
+		},
+		{
+			"i": 359,
+			"gapMs": 24,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 1,
+				"file": 0.5083222694229335,
+				"edge": 0.24394497438333929,
+				"what": "sides",
+				"pick": 0.22493483033031225
+			}
+		},
+		{
+			"i": 78,
+			"gapMs": 354,
+			"fault": {
+				"t": "offline",
+				"dev": 1,
+				"durationMs": 63979
+			}
+		},
+		{
+			"i": 360,
+			"gapMs": 0,
+			"user": {
+				"t": "importStorm",
+				"dev": 1,
+				"batch": 2,
+				"count": 47,
+				"big": 23
+			}
+		},
+		{
+			"i": 361,
+			"gapMs": 281,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.9629756456706673,
+				"node": 0.9668406331911683,
+				"pos": 0.5498710200190544,
+				"del": false
+			}
+		},
+		{
+			"i": 362,
+			"gapMs": 213,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.6108982362784445,
+				"node": 0.34036273835226893,
+				"clear": true
+			}
+		},
+		{
+			"i": 363,
+			"gapMs": 382,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 1,
+				"file": 0.8061023231130093,
+				"edge": 0.02356702438555658,
+				"what": "label",
+				"pick": 0.5216513853520155
+			}
+		},
+		{
+			"i": 79,
+			"gapMs": 1332,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.06116678146645427,
+				"pos": 0.8993133155163378,
+				"nl": true
+			}
+		},
+		{
+			"i": 364,
+			"gapMs": 43,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.1479658216703683,
+				"node": 0.4884097124449909
+			}
+		},
+		{
+			"i": 365,
+			"gapMs": 220,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.7751164792571217,
+				"node": 0.901002089958638,
+				"pos": 0.671658618375659,
+				"del": false
+			}
+		},
+		{
+			"i": 366,
+			"gapMs": 190,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.18145637889392674,
+				"kind": "file",
+				"seed": 458694331
+			}
+		},
+		{
+			"i": 80,
+			"gapMs": 960,
+			"user": {
+				"t": "delete",
+				"dev": 1,
+				"file": 0.5946838511154056
+			}
+		},
+		{
+			"i": 367,
+			"gapMs": 461,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 2,
+				"file": 0.8509906542021781,
+				"target": "node",
+				"pick": 0.11559415515512228,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 368,
+			"gapMs": 148,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 1,
+				"file": 0.6575490429531783,
+				"target": "node",
+				"pick": 0.41363405296579003,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 369,
+			"gapMs": 312,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 1,
+				"file": 0.7264596978202462,
+				"node": 0.07744276709854603
+			}
+		},
+		{
+			"i": 81,
+			"gapMs": 247,
+			"user": {
+				"t": "open",
+				"dev": 2,
+				"file": 0.8960449264850467
+			}
+		},
+		{
+			"i": 370,
+			"gapMs": 378,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.9944123777095228,
+				"node": 0.6242359832394868
+			}
+		},
+		{
+			"i": 371,
+			"gapMs": 261,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.40596301085315645,
+				"kind": "text",
+				"seed": 881562998
+			}
+		},
+		{
+			"i": 372,
+			"gapMs": 198,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 2,
+				"file": 0.3118146581109613,
+				"target": "root",
+				"pick": 0.026302564423531294,
+				"key": 2,
+				"del": false
+			}
+		},
+		{
+			"i": 82,
+			"gapMs": 335,
+			"fault": {
+				"t": "ioFail",
+				"dev": 2,
+				"ops": 1
+			}
+		},
+		{
+			"i": 373,
+			"gapMs": 47,
+			"canvas": {
+				"t": "cBroken",
+				"dev": 1,
+				"file": 0.5890019063372165,
+				"seed": 286604686,
+				"by": "external",
+				"kind": "truncate",
+				"fixMs": 8652
+			}
+		},
+		{
+			"i": 374,
+			"gapMs": 229,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.712329538539052,
+				"node": 0.3091563049238175,
+				"pos": 0.8848614580929279,
+				"del": true
+			}
+		},
+		{
+			"i": 375,
+			"gapMs": 212,
+			"canvas": {
+				"t": "cProps",
+				"dev": 0,
+				"file": 0.5182664629537612,
+				"node": 0.690658574225381
+			}
+		},
+		{
+			"i": 83,
+			"gapMs": 1004,
+			"fault": {
+				"t": "ioFail",
+				"dev": 1,
+				"ops": 1
+			}
+		},
+		{
+			"i": 376,
+			"gapMs": 235,
+			"canvas": {
+				"t": "cColor",
+				"dev": 1,
+				"file": 0.8368541020900011,
+				"node": 0.053349678637459874,
+				"clear": false
+			}
+		},
+		{
+			"i": 377,
+			"gapMs": 334,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.8540173298679292,
+				"node": 0.37651696475222707
+			}
+		},
+		{
+			"i": 378,
+			"gapMs": 355,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 1,
+				"file": 0.7163667716085911,
+				"edge": 0.6838842753786594,
+				"what": "sides",
+				"pick": 0.8427446740679443
+			}
+		},
+		{
+			"i": 84,
+			"gapMs": 153,
+			"user": {
+				"t": "create",
+				"dev": 2,
+				"name": 4
+			}
+		},
+		{
+			"i": 379,
+			"gapMs": 451,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.24668329488486052,
+				"node": 0.2594057482201606,
+				"pos": 0.55334078730084,
+				"del": true
+			}
+		},
+		{
+			"i": 380,
+			"gapMs": 374,
+			"canvas": {
+				"t": "cDeleteEdge",
+				"dev": 2,
+				"file": 0.8829691528808326,
+				"edge": 0.8643472366966307
+			}
+		},
+		{
+			"i": 381,
+			"gapMs": 31,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.5113673636224121,
+				"target": "edge",
+				"pick": 0.3438392614480108,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 85,
+			"gapMs": 1363,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.8642290853895247,
+				"pos": 0.4853974850848317,
+				"nl": false
+			}
+		},
+		{
+			"i": 382,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 0,
+				"file": 1,
+				"key": 0,
+				"del": false
+			}
+		},
+		{
+			"i": 383,
+			"gapMs": 488,
+			"canvas": {
+				"t": "cDeleteEdge",
+				"dev": 2,
+				"file": 0.24916579644195735,
+				"edge": 0.23220690502785146
+			}
+		},
+		{
+			"i": 384,
+			"gapMs": 496,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 2,
+				"file": 0.1626546229235828,
+				"target": "node",
+				"pick": 0.8880777622107416,
+				"key": 2,
+				"del": true
+			}
+		},
+		{
+			"i": 385,
+			"gapMs": 174,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.963561394251883,
+				"node": 0.7814750410616398,
+				"pos": 0.5894081457518041,
+				"del": false
+			}
+		},
+		{
+			"i": 86,
+			"gapMs": 203,
+			"user": {
+				"t": "deleteToken",
+				"dev": 2,
+				"view": 0.5579251949675381,
+				"pick": 0.6423995846416801
+			}
+		},
+		{
+			"i": 386,
+			"gapMs": 75,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.21382127283141017,
+				"node": 0.7736223437823355
+			}
+		},
+		{
+			"i": 387,
+			"gapMs": 397,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 0,
+				"file": 0.9740909463725984,
+				"from": 0.5493361358530819,
+				"to": 0.44549685809761286,
+				"seed": 1125917020
+			}
+		},
+		{
+			"i": 388,
+			"gapMs": 213,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.013647808227688074,
+				"node": 0.6101461646612734
+			}
+		},
+		{
+			"i": 87,
+			"gapMs": 1376,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.11853803647682071,
+				"pos": 0.6917832905892283,
+				"nl": true
+			}
+		},
+		{
+			"i": 389,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 1,
+				"file": 0,
+				"key": 0,
+				"del": true
+			}
+		},
+		{
+			"i": 390,
+			"gapMs": 13,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.3118024133145809,
+				"kind": "text",
+				"seed": 1096468499
+			}
+		},
+		{
+			"i": 391,
+			"gapMs": 61,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 0,
+				"file": 0.03181248810142279,
+				"kind": "file",
+				"seed": 607491671
+			}
+		},
+		{
+			"i": 392,
+			"gapMs": 57,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.5871751161757857,
+				"node": 0.7686539380811155
+			}
+		},
+		{
+			"i": 88,
+			"gapMs": 219,
+			"user": {
+				"t": "type",
+				"dev": 0,
+				"view": 0.7628944460302591,
+				"pos": 0.5828938893973827,
+				"nl": true
+			}
+		},
+		{
+			"i": 393,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 0,
+				"file": 2,
+				"key": 3,
+				"del": false
+			}
+		},
+		{
+			"i": 394,
+			"gapMs": 164,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.8680066373199224,
+				"node": 0.3950249757617712
+			}
+		},
+		{
+			"i": 395,
+			"gapMs": 146,
+			"canvas": {
+				"t": "cBroken",
+				"dev": 1,
+				"file": 0.3627787532750517,
+				"seed": 1135843973,
+				"by": "external",
+				"kind": "truncate",
+				"fixMs": 10685
+			}
+		},
+		{
+			"i": 396,
+			"gapMs": 44,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 2,
+				"file": 0.5497279271949083,
+				"node": 0.9598529464565217,
+				"front": true
+			}
+		},
+		{
+			"i": 89,
+			"gapMs": 257,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 1
+			}
+		},
+		{
+			"i": 397,
+			"gapMs": 0,
+			"user": {
+				"t": "importStorm",
+				"dev": 2,
+				"batch": 2,
+				"count": 77,
+				"big": 0
+			}
+		},
+		{
+			"i": 398,
+			"gapMs": 188,
+			"canvas": {
+				"t": "cCreate",
+				"dev": 0,
+				"name": 0,
+				"nodes": 0,
+				"seed": 1787601074
+			}
+		},
+		{
+			"i": 399,
+			"gapMs": 104,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.9870831319130957,
+				"node": 0.1132105733267963
+			}
+		},
+		{
+			"i": 400,
+			"gapMs": 253,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.10372277279384434,
+				"node": 0.66895567975007,
+				"pos": 0.8583738931920379,
+				"del": false
+			}
+		},
+		{
+			"i": 411,
+			"gapMs": 61,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.16816379223018885,
+				"node": 0.10687236045487225,
+				"pos": 0.19949134602211416,
+				"del": true
+			}
+		},
+		{
+			"i": 412,
+			"gapMs": 427,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.3140379001852125,
+				"node": 0.18014417705126107
+			}
+		},
+		{
+			"i": 413,
+			"gapMs": 492,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 2,
+				"file": 0.2105871057137847,
+				"seed": 205745325,
+				"move": false,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 94,
+			"gapMs": 1463,
+			"fault": {
+				"t": "offline",
+				"dev": 2,
+				"durationMs": 87854
+			}
+		},
+		{
+			"i": 414,
+			"gapMs": 239,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.2643429783638567,
+				"node": 0.7871493680868298
+			}
+		},
+		{
+			"i": 415,
+			"gapMs": 433,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 0,
+				"file": 0.7566155523527414,
+				"node": 0.05023440672084689
+			}
+		},
+		{
+			"i": 416,
+			"gapMs": 27,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.24378072377294302,
+				"node": 0.4561010133475065,
+				"pos": 0.27707750839181244,
+				"del": false
+			}
+		},
+		{
+			"i": 95,
+			"gapMs": 603,
+			"fault": {
+				"t": "ioFail",
+				"dev": 0,
+				"ops": 1
+			}
+		},
+		{
+			"i": 417,
+			"gapMs": 6,
+			"canvas": {
+				"t": "cColor",
+				"dev": 2,
+				"file": 0.43405009782873094,
+				"node": 0.5994935391936451,
+				"clear": false
+			}
+		},
+		{
+			"i": 418,
+			"gapMs": 241,
+			"canvas": {
+				"t": "cColor",
+				"dev": 0,
+				"file": 0.3013731569517404,
+				"node": 0.15419841068796813,
+				"clear": false
+			}
+		},
+		{
+			"i": 419,
+			"gapMs": 106,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 1,
+				"file": 0.5835660865996033,
+				"node": 0.47496482636779547,
+				"front": true
+			}
+		},
+		{
+			"i": 96,
+			"gapMs": 1094,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.44032646529376507,
+				"pos": 0.20935301342979074,
+				"nl": false
+			}
+		},
+		{
+			"i": 420,
+			"gapMs": 68,
+			"canvas": {
+				"t": "cMove",
+				"dev": 1,
+				"file": 0.40731455013155937,
+				"node": 0.5548695055767894
+			}
+		},
+		{
+			"i": 421,
+			"gapMs": 156,
+			"canvas": {
+				"t": "cDeleteNode",
+				"dev": 1,
+				"file": 0.7105837853159755,
+				"node": 0.8749033925123513
+			}
+		},
+		{
+			"i": 422,
+			"gapMs": 98,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.8998713803011924,
+				"node": 0.9496717657893896
+			}
+		},
+		{
+			"i": 97,
+			"gapMs": 380,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.45105760754086077,
+				"pos": 0.48382525728084147,
+				"nl": true
+			}
+		},
+		{
+			"i": 423,
+			"gapMs": 7,
+			"canvas": {
+				"t": "cText",
+				"dev": 2,
+				"file": 0.03741325461305678,
+				"node": 0.30166187253780663,
+				"pos": 0.9766856930218637,
+				"del": false
+			}
+		},
+		{
+			"i": 424,
+			"gapMs": 36,
+			"canvas": {
+				"t": "cResize",
+				"dev": 1,
+				"file": 0.9347178735770285,
+				"node": 0.48812195216305554
+			}
+		},
+		{
+			"i": 425,
+			"gapMs": 106,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 1,
+				"file": 0.18062464124523103,
+				"from": 0.8956561570521444,
+				"to": 0.48781201033852994,
+				"seed": 1890491728
+			}
+		},
+		{
+			"i": 98,
+			"gapMs": 958,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.9233998050913215,
+				"pos": 0.8340412429533899,
+				"by": "user"
+			}
+		},
+		{
+			"i": 426,
+			"gapMs": 386,
+			"canvas": {
+				"t": "cText",
+				"dev": 0,
+				"file": 0.4589682922232896,
+				"node": 0.666913494002074,
+				"pos": 0.34836679929867387,
+				"del": false
+			}
+		},
+		{
+			"i": 427,
+			"gapMs": 253,
+			"canvas": {
+				"t": "cColor",
+				"dev": 0,
+				"file": 0.18027927703224123,
+				"node": 0.6479545219335705,
+				"clear": false
+			}
+		},
+		{
+			"i": 428,
+			"gapMs": 1,
+			"canvas": {
+				"t": "cMove",
+				"dev": 2,
+				"file": 0.6493973799515516,
+				"node": 0.6116686819586903
+			}
+		},
+		{
+			"i": 99,
+			"gapMs": 728,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.26875407225452363,
+				"pos": 0.8050754480063915,
+				"by": "user"
+			}
+		},
+		{
+			"i": 429,
+			"gapMs": 490,
+			"canvas": {
+				"t": "cText",
+				"dev": 1,
+				"file": 0.9732013675384223,
+				"node": 0.7640551005024463,
+				"pos": 0.45583113515749574,
+				"del": false
+			}
+		},
+		{
+			"i": 430,
+			"gapMs": 75,
+			"canvas": {
+				"t": "cExtra",
+				"dev": 0,
+				"file": 0.17120119277387857,
+				"target": "node",
+				"pick": 0.08213884150609374,
+				"key": 1,
+				"del": false
+			}
+		},
+		{
+			"i": 431,
+			"gapMs": 256,
+			"canvas": {
+				"t": "cAddNode",
+				"dev": 2,
+				"file": 0.8993555104825646,
+				"kind": "text",
+				"seed": 533235134
+			}
+		}
+	],
+	"masterSeed": 288858553,
+	"label": "CANVAS_FAULTS[9] short d3 s100 storms0.023 hot-canvas small-cap",
+	"violations": [
+		{
+			"inv": "canvas",
+			"detail": "reorder of acdn0 to the front on B at step 419 lost against b148n0 in canvas/c0.canvas"
+		}
+	],
+	"note": "spreadRun"
+}

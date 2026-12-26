@@ -631,6 +631,8 @@ export class FaultState {
 			// for the rest of the run (soak 1742817656 run 253: an engine crash between the event and the heal).
 			if (this.down.has(i) || d.storage !== storage) {
 				ws.savesBlocked = false;
+				// A save swallowed while blocked has no timer left: the living app's editor saves it now (soak seed 1820104210).
+				if (!this.down.has(i)) for (const v of ws.views_()) if (v.isDirty()) void v.save();
 				return;
 			}
 			this.crash(i, f.downMs, {});

@@ -1,0 +1,128 @@
+{
+	"seed": 623025426,
+	"config": {
+		"devices": 3,
+		"faults": {
+			"engineCrash": 3,
+			"appCrash": 2,
+			"commitCrash": 2,
+			"idbWipe": 1,
+			"idbLost": 1,
+			"offline": 4,
+			"ioFail": 2,
+			"background": 3,
+			"socketDrop": 4,
+			"relayRestart": 1,
+			"relayDrain": 1,
+			"httpFail": 1,
+			"dailyLimit": 0.5,
+			"epochReset": 0.3,
+			"clockSkew": 1,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"smallPrune": true,
+		"seed": 623025426
+	},
+	"minimizedPlan": [
+		{
+			"i": 0,
+			"gapMs": 1244,
+			"user": {
+				"t": "create",
+				"dev": 2,
+				"name": 5
+			}
+		},
+		{
+			"i": 1,
+			"gapMs": 651,
+			"fault": {
+				"t": "offline",
+				"dev": 2,
+				"durationMs": 41324
+			}
+		},
+		{
+			"i": 6,
+			"gapMs": 37,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.4539072106126696
+			}
+		},
+		{
+			"i": 17,
+			"gapMs": 147,
+			"user": {
+				"t": "open",
+				"dev": 2,
+				"file": 0.04952556500211358
+			}
+		},
+		{
+			"i": 18,
+			"gapMs": 399,
+			"user": {
+				"t": "type",
+				"dev": 2,
+				"view": 0.10013666353188455,
+				"pos": 0.4837512616068125,
+				"nl": false
+			}
+		},
+		{
+			"i": 19,
+			"gapMs": 8,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.25067164935171604
+			}
+		},
+		{
+			"i": 20,
+			"gapMs": 1312,
+			"user": {
+				"t": "mode",
+				"dev": 1,
+				"view": 0.02969695022329688
+			}
+		},
+		{
+			"i": 22,
+			"gapMs": 548,
+			"user": {
+				"t": "open",
+				"dev": 2,
+				"file": 0.45514933834783733
+			}
+		}
+	],
+	"label": "623025426-3d-DEFAULT_FAULTS-small",
+	"violations": [
+		"tokens: lost [C.18] (typed on C at step 18)",
+		"tokens: lost [C.21] (typed on C at step 21)",
+		"tokens: lost [C.25] (typed on C at step 25)",
+		"tokens: lost [C.31] (typed on C at step 31)",
+		"tokens: lost [C.38] (typed on C at step 38)"
+	],
+	"note": "dependsOn of a doc folded, deleted and pruned in one go"
+}

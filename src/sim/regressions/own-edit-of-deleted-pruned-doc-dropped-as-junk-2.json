@@ -1,0 +1,174 @@
+{
+	"seed": 397754335,
+	"config": {
+		"devices": 3,
+		"faults": {
+			"engineCrash": 3,
+			"appCrash": 2,
+			"commitCrash": 2,
+			"idbWipe": 1,
+			"idbLost": 1,
+			"offline": 4,
+			"ioFail": 2,
+			"background": 3,
+			"socketDrop": 4,
+			"relayRestart": 1,
+			"relayDrain": 1,
+			"httpFail": 1,
+			"dailyLimit": 0.5,
+			"epochReset": 0.3,
+			"clockSkew": 1,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"smallPrune": true,
+		"seed": 397754335
+	},
+	"minimizedPlan": [
+		{
+			"i": 125,
+			"gapMs": 0,
+			"user": {
+				"t": "setting",
+				"dev": 1,
+				"file": 3,
+				"key": 3,
+				"del": true
+			}
+		},
+		{
+			"i": 10,
+			"gapMs": 490,
+			"user": {
+				"t": "create",
+				"dev": 0,
+				"name": 3
+			}
+		},
+		{
+			"i": 126,
+			"gapMs": 386,
+			"canvas": {
+				"t": "cEdge",
+				"dev": 0,
+				"file": 0.1126180065330118,
+				"edge": 0.5625235491897911,
+				"what": "sides",
+				"pick": 0.33062556060031056
+			}
+		},
+		{
+			"i": 13,
+			"gapMs": 843,
+			"user": {
+				"t": "create",
+				"dev": 1,
+				"name": 5
+			}
+		},
+		{
+			"i": 14,
+			"gapMs": 369,
+			"fault": {
+				"t": "offline",
+				"dev": 1,
+				"durationMs": 35434
+			}
+		},
+		{
+			"i": 128,
+			"gapMs": 437,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 2,
+				"file": 0.11630175891332328,
+				"from": 0.5964504845906049,
+				"to": 0.8433724385686219,
+				"seed": 2126875659
+			}
+		},
+		{
+			"i": 15,
+			"gapMs": 143,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.7444759195204824,
+				"pos": 0.9966553554404527,
+				"nl": false
+			}
+		},
+		{
+			"i": 16,
+			"gapMs": 1152,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.2864333940669894,
+				"pos": 0.3869975709822029,
+				"by": "user"
+			}
+		},
+		{
+			"i": 17,
+			"gapMs": 966,
+			"user": {
+				"t": "deleteToken",
+				"dev": 1,
+				"view": 0.08675858308561146,
+				"pick": 0.44266418227925897
+			}
+		},
+		{
+			"i": 39,
+			"gapMs": 1374,
+			"user": {
+				"t": "paste",
+				"dev": 0,
+				"view": 0.017700711265206337,
+				"pos": 0.009134348016232252,
+				"lines": 162
+			}
+		},
+		{
+			"i": 40,
+			"gapMs": 772,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.5258203262928873
+			}
+		},
+		{
+			"i": 41,
+			"gapMs": 1277,
+			"user": {
+				"t": "delete",
+				"dev": 0,
+				"file": 0.21265145391225815
+			}
+		}
+	],
+	"label": "397754335-3d-DEFAULT_FAULTS-small",
+	"violations": [
+		"tokens: lost [B.16] (disk-user on B at step 16)",
+		"tokens: lost [B.26] (create on B at step 26)"
+	],
+	"note": "as the first, on a kept base"
+}

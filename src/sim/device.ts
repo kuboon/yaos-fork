@@ -168,8 +168,10 @@ export class SimDevice {
 	updatedTuning: Partial<EngineTuning> | null = null;
 	/** Checkpoints the gate refused on this device (checkpoint-disputed), with their detail. */
 	readonly disputed: string[] = [];
-	/** Texts that existed only in host memory when the app crashed (pending conflict copies; known gap). */
+	/** Texts whose only copy was in this device's IndexedDB when that went: conflict copies the disk refused so far. */
 	readonly crashLost: string[] = [];
+	/** Such texts in the store at the last engine kill. */
+	private unwritten: string[] = [];
 	/** Engine-side semantic counters over every engine this device ran (coverage.ts). */
 	readonly coverage = new CoverageSink();
 	/** Stats objects of every runtime / engine this device ran (hostStats sums them). */
@@ -427,8 +429,7 @@ export class SimDevice {
 
 	/** The carrier dies: storage keeps exactly what was committed, the socket drops first, nothing flushes. */
 	private killEngine(reason: string): MemStoragePort {
-		// Bound-merge conflict copies not written yet live in the engine (boundDisk) and die with it.
-		for (const c of this.vrt?.engine.boundDisk.pendingConflictCopies() ?? []) this.crashLost.push(c.text);
+		this.unwritten = [...(this.vrt?.rec.ctx.store.intents.values() ?? [])].flatMap((i) => (i.kind === "bound-copy" && i.text !== undefined ? [i.text] : []));
 		const dying = this.storage;
 		this.storage = dying.crash();
 		this.opts.net.dropMachine(this.machineKey);
@@ -460,6 +461,7 @@ export class SimDevice {
 		this.workspace.crashAll();
 		void this.runtime.stop().catch(() => undefined);
 		if (o.wipe) {
+			this.crashLost.push(...this.unwritten);
 			this.storage = new MemStoragePort({ beforeNextTimer: this.opts.clock.beforeNextTimer, macrotask: this.opts.clock.macrotask });
 			copy = new MemStoragePort({ beforeNextTimer: this.opts.clock.beforeNextTimer, macrotask: this.opts.clock.macrotask });
 		}
@@ -490,6 +492,7 @@ export class SimDevice {
 		this.pinData = structuredClone(src.pinData);
 		this.localStorage.clear();
 		this.clonedFrom.push(src.name);
+		this.crashLost.push(...this.unwritten);
 	}
 
 	/** Devices whose vault folder this one copied (clone fault), in order. */

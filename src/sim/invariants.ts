@@ -68,6 +68,7 @@
  *                      keystroke-path encode counter is keystrokeBench's.
  */
 
+import { decodeOuter } from "../core/codec/envelope";
 import { encodeNsFoldV1 } from "../core/codec/nsFoldV1";
 import { READER_DEPENDENT } from "../engine/runtime/quarantineRelease";
 import type { QuarantineRecord } from "../engine/store/schema";
@@ -88,7 +89,7 @@ import { SETTING_FILES, tokensIn, type TokenLedger } from "./actors";
 import type { VirtualClock } from "./clock";
 import type { SimDevice } from "./device";
 import { bytesPrint, type FoldPrints, type OracleDoc, type SimNet } from "./net";
-import { ABSENT, canvasCanonical, canvasFiles, canvasProblem, docIdOf, engineCanvasText, fieldText, isConflictCopy, isTracked, lineageOf, readModel, type CanvasOracle, type ReorderIntent } from "./canvas";
+import { ABSENT, canvasCanonical, canvasFiles, canvasProblem, docIdOf, engineCanvasText, fieldText, isConflictCopy, isTracked, lineageOf, orderAgainst, readModel, type CanvasOracle, type ReorderIntent } from "./canvas";
 import { canonicalJson, formatCanvasText, parseCanvasText, type JsonValue } from "../core/hash/canvasCanonical";
 
 export interface Violation {
@@ -280,7 +281,7 @@ export function checkNothingDestroyed(devs: readonly SimDevice[], ledger: TokenL
 	const kept = vaultTokens(devs);
 	for (const d of devs) for (const r of d.vault.trashed) for (const t of tokensIn(r.text)) kept.add(t);
 	for (const t of clobberedTokens(devs)) kept.add(t);
-	// Known gap (wp-d-notes): a conflict copy still retrying a disk error dies with an app crash.
+	// A conflict copy the disk still refuses is in IndexedDB alone (a bound-copy intent): it goes with it.
 	for (const d of devs) for (const text of d.crashLost) for (const t of tokensIn(text)) kept.add(t);
 	const out: Violation[] = [];
 	const seen = new Set<string>();
@@ -368,10 +369,16 @@ export function checkCheckpoints(devs: readonly SimDevice[], net: SimNet): Viola
 		for (const r of repo.streams()) {
 			if (r.cls === "other") continue;
 			if (r.frozen) bad(`${d.name}: ${r.stream} frozen (${r.frozenReason ?? "?"})`);
-			// The newest row a reader must apply: forged rows (hostile relay) fail the gate and never count.
+			// The newest row a reader must apply: forged rows (hostile relay) fail the gate and never count, nor does a
+			// body row sealed under a revoked epoch (hostile staleEpoch): readers account it and store nothing (§14.3), so
+			// the stream does not move on it.
 			const rows = net.relay.store.rows(r.stream, true);
+			const staleEpoch = (x: { readonly seq: number; readonly payload: Uint8Array | null }): boolean => {
+				const outer = (r.cls === "body" || r.cls === "canvas") && x.payload ? decodeOuter(x.payload) : null;
+				return outer !== null && outer.ok && outer.header.keyEpoch > 0 && d.vrt!.log.c.gateCtx.staleCheck(outer.header.keyEpoch, x.seq) === "stale";
+			};
 			let last = 0;
-			for (let i = rows.length - 1; i >= 0; i--) if (!net.relay.forgedSeqs.has(rows[i]!.seq)) {
+			for (let i = rows.length - 1; i >= 0; i--) if (!net.relay.forgedSeqs.has(rows[i]!.seq) && !staleEpoch(rows[i]!)) {
 				last = rows[i]!.seq;
 				break;
 			}
@@ -629,12 +636,19 @@ export function checkCanvas(devs: readonly SimDevice[], oracle: CanvasOracle): V
 	};
 	// An edge with an endpoint a user deleted that no canvas but a conflict copy holds is dangling in its doc: kept in
 	// the CRDT with its fields and dropped from the projection (DESIGN §j.2), so its writes are not on any disk.
-	const dangling = (rec: string): boolean => rec.startsWith("e:") && [...(oracle.record(rec)?.endpoints ?? [])].some(deletedNode)
-		&& !(holders.get(rec) ?? []).some((h) => !isConflictCopy(h.path));
+	// A second doc of the canvas (a copied vault's) that still shows the edge was made before a write of it in this doc
+	// (sweep seed 216000875): judged by the doc the write was made in, when the endpoint was deleted from that one.
+	const dangling = (rec: string, doc: string | null | undefined): boolean => {
+		if (!rec.startsWith("e:")) return false;
+		const ends = [...(oracle.record(rec)?.endpoints ?? [])];
+		const hs = holders.get(rec) ?? [];
+		return (ends.some(deletedNode) && !hs.some((h) => !isConflictCopy(h.path)))
+			|| (typeof doc === "string" && ends.some((n) => oracle.record(`n:${n}`)?.deleted?.doc === doc) && !hs.some((h) => h.doc === doc));
+	};
 	const all = [...oracle.writes.values(), ...[...oracle.removals.values()].flat()];
 	for (const w of all) {
 		if (w.rec !== "root" && oracle.record(w.rec)?.deleted) continue;
-		if (dangling(w.rec)) continue;
+		if (dangling(w.rec, w.doc)) continue;
 		if (oracle.discarded.has(`${w.rec}|${w.field}|${w.value}`) || oracle.discardedRemovals.has(w)) continue;
 		const finals = finalsOf(w.rec, w.field, w.lineage, w.doc, w.value === ABSENT, w.path);
 		if (!finals) continue;
@@ -646,7 +660,7 @@ export function checkCanvas(devs: readonly SimDevice[], oracle: CanvasOracle): V
 	// order
 	const inCopy = (id: string) => (holders.get(`n:${id}`) ?? []).some((h) => isConflictCopy(h.path));
 	for (const r of oracle.reorders) {
-		if (deletedNode(r.node) || oracle.sorted.has(r.node) || inCopy(r.node)) continue;
+		if (deletedNode(r.node) || oracle.sorted.has(r.node) || inCopy(r.node) || oracle.discardedReorders.has(r)) continue;
 		const group = new Set([r.node, ...r.siblings]);
 		if (oracle.reorders.some((x) => x.dev !== r.dev && group.has(x.node))) continue;
 		// Another device moved a node past this one alone: an adjacent swap, which its file order cannot tell from this
@@ -654,9 +668,11 @@ export function checkCanvas(devs: readonly SimDevice[], oracle: CanvasOracle): V
 		// may land on this node and race the reorder (sim 5 devices seed 699804894: C, offline, moved a-1n1 to the front
 		// past c78n0 alone, and its merge re-ranked c78n0 under B's concurrent move of c78n0 to the front).
 		if (oracle.reorders.some((x) => x.dev !== r.dev && x.passed.length === 1 && x.passed[0] === r.node)) continue;
+		// Both moved another node past the same single node: each swap may be written as that node's rank, one register.
+		if (r.passed.length === 1 && oracle.reorders.some((x) => x.dev !== r.dev && x.passed.length === 1 && x.passed[0] === r.passed[0])) continue;
 		if (oracle.reorders.some((x) => x.dev === r.dev && x.node === r.node && x.atMs > r.atMs)) continue;
 		const exempt = (m: string) => deletedNode(m) || oracle.sorted.has(m) || inCopy(m) || oracle.reorders.some((x) => x.dev === r.dev && x.node === m && x.atMs > r.atMs);
-		const loss = orderLoss(r, order, oracle.wipes, exempt);
+		const loss = orderLoss(r, order, oracle.wipes, exempt, oracle.epochRestored);
 		if (loss) for (const m of loss.against) bad(`reorder of ${r.node} to the ${r.front ? "front" : "back"} on ${r.dev} at step ${r.step} lost against ${m} in ${loss.path}`);
 	}
 	return out;
@@ -852,26 +868,24 @@ export interface OrderedCanvas {
  * holding the reorder and the old doc returns at its old path without it (3 devices seed 15: B reordered offline,
  * was wiped, renamed canvas/c2.canvas to boards/c4.canvas, then reconnected). The reorder is not lost if another
  * doc's canvas (not a conflict copy, which `exempt` already covers) holds it.
+ *
+ * An epoch restore parts them the same way: a migrating device matches its files to the restored docs by path
+ * (DESIGN §c.12), so a file at the path a peer renamed the doc from, unseen here, becomes a new doc with its edits
+ * (soak seed 2079198442).
  */
 export function orderLoss(
 	r: ReorderIntent,
 	canvases: readonly OrderedCanvas[],
 	wipes: readonly { readonly dev: string; readonly atMs: number }[],
 	exempt: (id: string) => boolean,
+	epochRestored = false,
 ): { path: string; against: string[] } | null {
-	const lostIn = (ids: readonly string[]): string[] => {
-		const at = ids.indexOf(r.node);
-		if (at < 0) return [];
-		return r.siblings.filter((m) => {
-			const mi = ids.indexOf(m);
-			return mi >= 0 && !exempt(m) && (r.front ? at < mi : at > mi);
-		});
-	};
+	const lostIn = (ids: readonly string[]): string[] => orderAgainst(r, ids).filter((m) => !exempt(m));
 	const where = r.doc !== null ? canvases.find((c) => c.doc === r.doc) : undefined;
 	if (!where) return null;
 	const against = lostIn(where.ids);
 	if (against.length === 0) return null;
 	const wiped = wipes.some((w) => w.dev === r.dev && w.atMs >= r.atMs);
 	const heldElsewhere = canvases.some((c) => c.doc !== r.doc && !isConflictCopy(c.path) && c.ids.includes(r.node) && lostIn(c.ids).length === 0);
-	return wiped && heldElsewhere ? null : { path: where.path, against };
+	return (wiped || epochRestored) && heldElsewhere ? null : { path: where.path, against };
 }

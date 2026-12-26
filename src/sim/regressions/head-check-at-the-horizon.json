@@ -1,0 +1,262 @@
+{
+	"seed": 1486381950,
+	"config": {
+		"seed": 1486381950,
+		"devices": 4,
+		"steps": 106,
+		"faults": {
+			"engineCrash": 0,
+			"appCrash": 2.684,
+			"commitCrash": 0,
+			"idbWipe": 1.146,
+			"idbLost": 3.522,
+			"offline": 0,
+			"ioFail": 0.634,
+			"background": 0,
+			"socketDrop": 0.507,
+			"relayRestart": 0,
+			"relayDrain": 1.814,
+			"httpFail": 0.317,
+			"dailyLimit": 0,
+			"epochReset": 0,
+			"clockSkew": 3.195,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 7.755,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.358,
+		"randomTuning": true,
+		"ops": {
+			"type": 30,
+			"paste": 2,
+			"deleteToken": 6,
+			"open": 8,
+			"close": 4,
+			"switch": 3,
+			"mode": 2,
+			"create": 6,
+			"diskInsert": 10,
+			"diskDeleteToken": 3,
+			"rename": 5,
+			"delete": 6,
+			"attach": 0,
+			"attachRename": 0,
+			"attachDelete": 0,
+			"setting": 0,
+			"snapshot": 0,
+			"cleanUp": 0,
+			"importStorm": 0,
+			"massDelete": 0,
+			"folderMove": 0,
+			"massRename": 0,
+			"massOverwrite": 0,
+			"restoreTrash": 6,
+			"recreate": 4,
+			"bigNote": 0,
+			"bigReformat": 0,
+			"bigEdit": 0
+		}
+	},
+	"minimizedPlan": [
+		{
+			"i": 84,
+			"gapMs": 1235,
+			"fault": {
+				"t": "lostSend",
+				"dev": 0,
+				"count": 4
+			}
+		},
+		{
+			"i": 88,
+			"gapMs": 567,
+			"user": {
+				"t": "diskDeleteToken",
+				"dev": 1,
+				"file": 0.9696426480077207,
+				"pick": 0.14025536412373185,
+				"by": "external"
+			}
+		},
+		{
+			"i": 89,
+			"gapMs": 873,
+			"fault": {
+				"t": "appCrash",
+				"dev": 2,
+				"downMs": 18292
+			}
+		},
+		{
+			"i": 99,
+			"gapMs": 1462,
+			"fault": {
+				"t": "appCrash",
+				"dev": 0,
+				"downMs": 3687
+			}
+		},
+		{
+			"i": 148,
+			"gapMs": 351,
+			"canvas": {
+				"t": "cCreate",
+				"dev": 2,
+				"name": 0,
+				"nodes": 8,
+				"seed": 1292283299
+			}
+		},
+		{
+			"i": 100,
+			"gapMs": 543,
+			"user": {
+				"t": "delete",
+				"dev": 1,
+				"file": 0.39572995575144887
+			}
+		},
+		{
+			"i": 149,
+			"gapMs": 0,
+			"user": {
+				"t": "attachRename",
+				"dev": 3,
+				"file": 0.18382797949016094,
+				"name": 3
+			}
+		},
+		{
+			"i": 150,
+			"gapMs": 171,
+			"canvas": {
+				"t": "cAddEdge",
+				"dev": 1,
+				"file": 0.7139433990232646,
+				"from": 0.16052121599204838,
+				"to": 0.5575973622035235,
+				"seed": 991613555
+			}
+		},
+		{
+			"i": 101,
+			"gapMs": 1148,
+			"user": {
+				"t": "open",
+				"dev": 3,
+				"file": 0.6192970408592373
+			}
+		},
+		{
+			"i": 151,
+			"gapMs": 30,
+			"canvas": {
+				"t": "cReorder",
+				"dev": 3,
+				"file": 0.04996979562565684,
+				"node": 0.34120181552134454,
+				"front": false
+			}
+		},
+		{
+			"i": 102,
+			"gapMs": 700,
+			"fault": {
+				"t": "lostSend",
+				"dev": 0,
+				"count": 2
+			}
+		},
+		{
+			"i": 152,
+			"gapMs": 119,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 2,
+				"file": 0.683969440869987,
+				"seed": 671637156,
+				"move": true,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 103,
+			"gapMs": 1381,
+			"user": {
+				"t": "diskDeleteToken",
+				"dev": 3,
+				"file": 0.6627696671057492,
+				"pick": 0.23716120282188058,
+				"by": "user"
+			}
+		},
+		{
+			"i": 104,
+			"gapMs": 1174,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.789457856444642
+			}
+		},
+		{
+			"i": 153,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 3,
+				"name": 0,
+				"size": 624
+			}
+		},
+		{
+			"i": 105,
+			"gapMs": 437,
+			"user": {
+				"t": "switch",
+				"dev": 1,
+				"view": 0.6939966639038175,
+				"file": 0.14956085197627544
+			}
+		},
+		{
+			"i": 154,
+			"gapMs": 454,
+			"canvas": {
+				"t": "cProps",
+				"dev": 2,
+				"file": 0.9455728926695883,
+				"node": 0.91037956206128
+			}
+		}
+	],
+	"masterSeed": 631508355,
+	"label": "RELAY_FAULTS[9] short d4 s106 tuned races",
+	"violations": [
+		{
+			"inv": "clean",
+			"detail": "no quiescence within 600000ms: flapping"
+		},
+		{
+			"inv": "quiet",
+			"detail": "activity after quiescence: 60,60,0,21,3,2,0,0,0,57,29,2,5,0,2,0,48,0,0,0,30,2,3,0,0,0,37,19,1,5,0,1,0,35,0,0,0 -> 60,60,0,21,3,2,0,0,0,58,29,2,5,0,2,0,48,0,0,0,30,2,3,0,0,0,37,19,1,5,0,1,0,35,0,0,0"
+		}
+	],
+	"note": "heal horizon"
+}

@@ -457,8 +457,12 @@ export class SimWorkspace implements WorkspacePort {
 		const offReload = this.vault.onReload((path) => {
 			for (const v of [...this.views.values()]) if (v.file !== null && this.samePath(v.file, path)) v.loadFileInternal();
 		});
+		const offMove = this.vault.onMove((from, to) => {
+			for (const v of this.views.values()) if (this.same(v.file, from)) v.moveFile(to);
+		});
 		this.offVault = () => {
 			offEvents();
+			offMove();
 			offReload();
 		};
 	}
@@ -585,9 +589,7 @@ export class SimWorkspace implements WorkspacePort {
 
 			case "rename":
 				for (const v of [...this.views.values()]) {
-					if (!this.same(v.file, e.from)) continue;
-					v.moveFile(e.to);
-					this.report(v);
+					this.report(v); // the view's file moved with the rename itself (onMove)
 				}
 				return;
 			case "delete":

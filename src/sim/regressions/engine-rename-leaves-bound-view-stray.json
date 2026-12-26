@@ -1,0 +1,100 @@
+{
+	"seed": 216001613,
+	"config": {
+		"devices": 2,
+		"seed": 216001613
+	},
+	"minimizedPlan": [
+		{
+			"i": 8,
+			"gapMs": 1085,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.04933796962723136,
+				"pos": 0.4096052555833012,
+				"nl": false
+			}
+		},
+		{
+			"i": 9,
+			"gapMs": 210,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.6724564365576953
+			}
+		},
+		{
+			"i": 123,
+			"gapMs": 436,
+			"canvas": {
+				"t": "cRewrite",
+				"dev": 0,
+				"file": 0.10551345767453313,
+				"seed": 1297363049,
+				"move": true,
+				"sort": false,
+				"by": "user"
+			}
+		},
+		{
+			"i": 10,
+			"gapMs": 590,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.4766043950803578,
+				"pos": 0.6099733365699649,
+				"nl": false
+			}
+		},
+		{
+			"i": 11,
+			"gapMs": 197,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.1882102156523615,
+				"pos": 0.17000811966136098,
+				"by": "user"
+			}
+		},
+		{
+			"i": 12,
+			"gapMs": 730,
+			"user": {
+				"t": "rename",
+				"dev": 0,
+				"file": 0.8065916998311877,
+				"name": 6
+			}
+		},
+		{
+			"i": 13,
+			"gapMs": 982,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.3044339674524963,
+				"pos": 0.10484801046550274,
+				"nl": false
+			}
+		},
+		{
+			"i": 126,
+			"gapMs": 0,
+			"user": {
+				"t": "attach",
+				"dev": 1,
+				"name": 2,
+				"size": 1977
+			}
+		}
+	],
+	"label": "216001613-2d-None",
+	"violations": [
+		"tokens: lost [B.13] (typed on B at step 13)"
+	],
+	"note": "bound path follows the engine's own rename at once"
+}

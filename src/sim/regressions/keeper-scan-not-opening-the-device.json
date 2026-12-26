@@ -1,0 +1,235 @@
+{
+	"seed": 2003541471,
+	"config": {
+		"seed": 2003541471,
+		"devices": 4,
+		"crypto": "suite1",
+		"steps": 87,
+		"faults": {
+			"engineCrash": 0,
+			"appCrash": 0,
+			"commitCrash": 0,
+			"idbWipe": 0,
+			"idbLost": 0,
+			"offline": 3.967,
+			"ioFail": 2.199,
+			"background": 0,
+			"socketDrop": 2.15,
+			"relayRestart": 1.86,
+			"relayDrain": 0,
+			"httpFail": 2.622,
+			"dailyLimit": 0,
+			"epochReset": 0.33,
+			"clockSkew": 0,
+			"keyStoreLoss": 2.437,
+			"keyRoll": 0,
+			"revoke": 1.424,
+			"epochRestore": 0,
+			"hostileReplay": 0.829,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"faultRate": 0.381
+	},
+	"minimizedPlan": [
+		{
+			"i": 2,
+			"gapMs": 708,
+			"fault": {
+				"t": "offline",
+				"dev": 3,
+				"durationMs": 104723
+			}
+		},
+		{
+			"i": 3,
+			"gapMs": 1063,
+			"user": {
+				"t": "open",
+				"dev": 0,
+				"file": 0.2971541245933622
+			}
+		},
+		{
+			"i": 16,
+			"gapMs": 539,
+			"fault": {
+				"t": "revoke",
+				"dev": 3,
+				"by": 0,
+				"rekeyMs": 19820,
+				"rkSeed": 150908694
+			}
+		},
+		{
+			"i": 17,
+			"gapMs": 857,
+			"user": {
+				"t": "diskInsert",
+				"dev": 2,
+				"file": 0.9591805955860764,
+				"pos": 0.23404908482916653,
+				"by": "user"
+			}
+		},
+		{
+			"i": 26,
+			"gapMs": 995,
+			"fault": {
+				"t": "keyStoreLoss",
+				"dev": 0,
+				"downMs": 1025,
+				"rekeyMs": 24695
+			}
+		},
+		{
+			"i": 27,
+			"gapMs": 719,
+			"user": {
+				"t": "diskInsert",
+				"dev": 1,
+				"file": 0.01972069824114442,
+				"pos": 0.8459308166056871,
+				"by": "user"
+			}
+		},
+		{
+			"i": 98,
+			"gapMs": 0,
+			"user": {
+				"t": "attachDelete",
+				"dev": 0,
+				"file": 0.855728812282905
+			}
+		},
+		{
+			"i": 28,
+			"gapMs": 622,
+			"user": {
+				"t": "close",
+				"dev": 3,
+				"view": 0.5640052447561175
+			}
+		},
+		{
+			"i": 37,
+			"gapMs": 1059,
+			"user": {
+				"t": "diskInsert",
+				"dev": 2,
+				"file": 0.7174389159772545,
+				"pos": 0.15498086623847485,
+				"by": "external"
+			}
+		},
+		{
+			"i": 38,
+			"gapMs": 1041,
+			"user": {
+				"t": "diskDeleteToken",
+				"dev": 2,
+				"file": 0.2518963066395372,
+				"pick": 0.7908082976937294,
+				"by": "user"
+			}
+		},
+		{
+			"i": 39,
+			"gapMs": 724,
+			"user": {
+				"t": "type",
+				"dev": 2,
+				"view": 0.7287830242421478,
+				"pos": 0.5390281740110368,
+				"nl": false
+			}
+		},
+		{
+			"i": 40,
+			"gapMs": 161,
+			"fault": {
+				"t": "keyStoreLoss",
+				"dev": 2,
+				"downMs": 5231,
+				"rekeyMs": 14815
+			}
+		},
+		{
+			"i": 103,
+			"gapMs": 376,
+			"canvas": {
+				"t": "cMove",
+				"dev": 0,
+				"file": 0.7427068706601858,
+				"node": 0.6200009058229625
+			}
+		},
+		{
+			"i": 41,
+			"gapMs": 159,
+			"fault": {
+				"t": "revoke",
+				"dev": 3,
+				"by": 2,
+				"rekeyMs": 38875,
+				"rkSeed": 1419729426
+			}
+		},
+		{
+			"i": 42,
+			"gapMs": 604,
+			"fault": {
+				"t": "epochReset"
+			}
+		},
+		{
+			"i": 43,
+			"gapMs": 3,
+			"user": {
+				"t": "create",
+				"dev": 3,
+				"name": 7
+			}
+		}
+	],
+	"masterSeed": 288858554,
+	"label": "E2EE_FAULTS[9] short d4 s87 suite1",
+	"violations": [
+		{
+			"inv": "clean",
+			"detail": "no quiescence within 600000ms: A log busy, C log busy"
+		},
+		{
+			"inv": "e2ee",
+			"detail": "A: 1 stored key records missing from k"
+		},
+		{
+			"inv": "e2ee",
+			"detail": "B: 1 stored key records missing from k"
+		},
+		{
+			"inv": "e2ee",
+			"detail": "C: 1 stored key records missing from k"
+		},
+		{
+			"inv": "convergence",
+			"detail": "notes/seed0.md differs: A=\"seed 0 [Z.0]\\n\" B=\"seed 0 [Z.0][B.27] \\n\""
+		},
+		{
+			"inv": "convergence",
+			"detail": "notes/seed1.md differs: A=\"seed 1 [Z.1]\\n\" B=\"seed[B.48]  1 [Z.1]\\n\""
+		}
+	],
+	"note": "key keeper falls back to the recovery key"
+}

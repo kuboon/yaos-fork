@@ -1,0 +1,65 @@
+{
+	"seed": 863461102,
+	"config": {
+		"devices": 3,
+		"faults": {
+			"engineCrash": 3,
+			"appCrash": 2,
+			"commitCrash": 2,
+			"idbWipe": 1,
+			"idbLost": 1,
+			"offline": 4,
+			"ioFail": 2,
+			"background": 3,
+			"socketDrop": 4,
+			"relayRestart": 1,
+			"relayDrain": 1,
+			"httpFail": 1,
+			"dailyLimit": 0.5,
+			"epochReset": 0.3,
+			"clockSkew": 1,
+			"keyStoreLoss": 0,
+			"keyRoll": 0.7,
+			"revoke": 0.7,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 6,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"seed": 863461102
+	},
+	"minimizedPlan": [
+		{
+			"i": 11,
+			"gapMs": 1094,
+			"fault": {
+				"t": "hostile",
+				"kind": "outOfOrder",
+				"pick": 0.8950170602183789
+			}
+		},
+		{
+			"i": 12,
+			"gapMs": 128,
+			"fault": {
+				"t": "relayRestart"
+			}
+		}
+	],
+	"label": "863461102-3d-HOSTILE_FAULTS",
+	"violations": [
+		"clean: no quiescence within 600000ms: hostile device busy"
+	],
+	"note": "hostile device model resends"
+}

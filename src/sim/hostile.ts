@@ -40,7 +40,7 @@ import { newClientFrameId, newDocId } from "../core/codec/ids";
 import { encodeNsOps } from "../core/codec/nsOps";
 import { markdownContentHash } from "../core/hash/markdownLf";
 import { FOLD_RULES_VERSION } from "../core/limits";
-import { NS_STREAM, type ClientFrameId, type DeviceId, type DocId, type NsEntry, type NsOp, type StreamName, type VaultPath } from "../core/types";
+import { NS_STREAM, type ClientFrameId, type DeviceId, type DocId, type NsEntry, type NsOp, type Seq, type StreamName, type VaultPath } from "../core/types";
 import { createNoopCrypto } from "../engine/adapters/noopCrypto";
 import { sealFrame } from "../engine/ingest/envelope";
 import { READER_DEPENDENT } from "../engine/runtime/quarantineRelease";
@@ -74,6 +74,16 @@ export const ORDER_TEXT = "buggy-device-out-of-order";
 /** The hostile device's id: HOSTILE_DEVICE_PREFIX, like the hostile relay's forged rows (the leak check skips both). */
 export const HOSTILE_DEVICE_ID = `${HOSTILE_DEVICE_PREFIX}device` as DeviceId;
 const HOSTILE_PREFIX = HOSTILE_DEVICE_PREFIX;
+/**
+ * The keys a member can have been given by `d`: the epochs `k` settled. A device stores the key of its own roll before
+ * the record commits (persist before use), and a crash can leave that roll unpublished for good; a frame sealed under
+ * it opens for nobody, and in `ns` it halts every fold (soak seed 1812215470).
+ */
+function publishedKeys(d: SimDevice): readonly { readonly e: number; readonly k: Uint8Array }[] {
+	const top = d.vrt?.log.status().e2ee?.sealEpoch ?? 0;
+	return (storedKeys(d)?.keys ?? []).filter((x) => x.e <= top);
+}
+
 /** The user notices a frozen doc's notice and releases it this long after it froze (QUARANTINE-UI: no UI flow yet). */
 const RELEASE_AFTER_MS = 4_000;
 const TICK_MS = 1_000;
@@ -126,7 +136,7 @@ export class HostileDevice {
 		const needsBody = a.kind !== "nsInvalid" && a.kind !== "nsReplay";
 		if (needsBody && !body) return `skip fault hostile ${a.kind}: no live note`;
 		if (a.kind === "nsReplay" && this.sent.length === 0 && this.frameNo > 0) return `skip fault hostile ${a.kind}: nothing sent yet`;
-		const epochs = (storedKeys(ref)?.keys ?? []).map((k) => k.e).sort((x, y) => x - y);
+		const epochs = publishedKeys(ref).map((k) => k.e).sort((x, y) => x - y);
 		// Stale only below a winning revoke (§14.3): a plain roll leaves older epochs valid for members' in-flight frames.
 		const revoked = this.suite1 ? (ref.vrt?.log.c.keyring.minSendEpoch() ?? 0) : 0;
 		if (a.kind === "staleEpoch" && (!this.suite1 || revoked === 0 || epochs[0]! >= revoked)) return `skip fault hostile ${a.kind}: ${this.suite1 ? "no revoked epoch" : "suite 0"}`;
@@ -191,7 +201,7 @@ export class HostileDevice {
 				case "nsReplay":
 					return this.replay(s);
 				case "staleEpoch": {
-					const keys = (storedKeys(ref)?.keys ?? []).map((x) => ({ e: x.e, k: x.k.slice() }));
+					const keys = publishedKeys(ref).map((x) => ({ e: x.e, k: x.k.slice() }));
 					const old = await createDelayedSuite1(realWorkFor(this.clock), { vaultId: SIM_VAULT_ID, random: this.random.fork(`stale-${this.stats.frames}`), keys });
 					for (const k of keys) old.markVerified(k.e);
 					old.setSealEpoch(epochs[0]!);
@@ -211,7 +221,7 @@ export class HostileDevice {
 
 	/** A member: it takes each new epoch key like the others do (sealing under the newest). */
 	private refreshKeys(ref: SimDevice): void {
-		const top = Math.max(0, ...(storedKeys(ref)?.keys ?? []).map((k) => k.e));
+		const top = Math.max(0, ...publishedKeys(ref).map((k) => k.e));
 		if (this.suite1 && top > this.cryptoTop) this.crypto = null;
 	}
 
@@ -220,7 +230,7 @@ export class HostileDevice {
 		for (let i = 0; i < this.devs.length; i++) {
 			const d = this.devs[i]!;
 			if (this.isDown(i) || !d.vrt?.log.c.ns || keyMissing(d) !== null) continue;
-			if (this.suite1 && (storedKeys(d)?.keys.length ?? 0) === 0) continue;
+			if (this.suite1 && publishedKeys(d).length === 0) continue;
 			return d;
 		}
 		return null;
@@ -233,7 +243,7 @@ export class HostileDevice {
 			if (!this.crypto) {
 				if (!ref) return null;
 				if (this.suite1) {
-					const keys = (storedKeys(ref)?.keys ?? []).map((x) => ({ e: x.e, k: x.k.slice() }));
+					const keys = publishedKeys(ref).map((x) => ({ e: x.e, k: x.k.slice() }));
 					const c = await createDelayedSuite1(realWorkFor(this.clock), { vaultId: SIM_VAULT_ID, random: this.random.fork(`crypto-${this.stats.frames}`), keys });
 					const top = Math.max(0, ...keys.map((k) => k.e));
 					for (const k of keys) c.markVerified(k.e);
@@ -257,6 +267,7 @@ export class HostileDevice {
 			// 2136248950: a live ns entry created by the hostile device on every device).
 			if (this.epoch !== null && session.vaultEpoch !== this.epoch) {
 				this.unreceipted.clear();
+				this.landed.clear();
 				this.sent.length = 0;
 			}
 			this.epoch = session.vaultEpoch;
@@ -264,7 +275,13 @@ export class HostileDevice {
 				if (ev.t === "closed") {
 					this.stats.actions[`closed:${ev.code}`] = (this.stats.actions[`closed:${ev.code}`] ?? 0) + 1;
 					if (this.session === session) this.closed = true;
-				} else if (ev.t === "receipt") this.unreceipted.delete(ev.clientFrameId);
+				} else if (ev.t === "receipt") {
+					const f = this.unreceipted.get(ev.clientFrameId);
+					this.unreceipted.delete(ev.clientFrameId);
+					if (f?.genuine) this.landed.set(ev.clientFrameId, { stream: f.stream, seq: ev.seq, ...f.genuine });
+				}
+				// A relay restart lost what it had not committed: resent on the same socket, like any client.
+				else if (ev.t === "resendUnreceipted") this.resendDue = true;
 				else if (ev.t === "refused") {
 					this.stats.refused++;
 					this.stats.actions[`refused:${ev.reason}`] = (this.stats.actions[`refused:${ev.reason}`] ?? 0) + 1;
@@ -284,8 +301,32 @@ export class HostileDevice {
 	/** The vault epoch of the last session (its frames belong to it). */
 	private epoch: string | null = null;
 	/** Frames it means to land (ns frames, outOfOrder halves): resent after a reconnect until receipted or refused. */
-	private readonly unreceipted = new Map<ClientFrameId, { readonly stream: StreamName; readonly payload: Uint8Array }>();
+	private readonly unreceipted = new Map<ClientFrameId, { readonly stream: StreamName; readonly payload: Uint8Array; readonly genuine?: { readonly keyEpoch: number; readonly content: Uint8Array } }>();
 	private resendDue = false;
+	/** Committed outOfOrder halves: sealed again when a revoke committed below one makes it stale (every reader ignores it), like an own stale commit (e2ee-design §14.2 step 4). */
+	private readonly landed = new Map<ClientFrameId, { readonly stream: StreamName; readonly seq: Seq; readonly keyEpoch: number; readonly content: Uint8Array }>();
+
+	/** Landed genuine frames the readers ignore. */
+	private staleLanded(ref: SimDevice | null): ClientFrameId[] {
+		const c = ref?.vrt?.log.c;
+		if (!this.suite1 || !c) return [];
+		return [...this.landed].filter(([, f]) => c.gateCtx.staleCheck(f.keyEpoch, f.seq) === "stale").map(([id]) => id);
+	}
+
+	private async resealStale(): Promise<void> {
+		const ref = this.reference();
+		const stale = this.staleLanded(ref);
+		if (!ref || stale.length === 0) return;
+		this.refreshKeys(ref);
+		const s = await this.connect(ref);
+		if (!s) return;
+		for (const id of stale) {
+			const f = this.landed.get(id);
+			if (!f) continue; // the connect above found a new vault epoch and dropped them
+			this.landed.delete(id);
+			await this.appendSealed(s, f.stream, "bodyUpdate", f.content, 0, 0, true);
+		}
+	}
 
 	private append(s: RelaySession, stream: StreamName, payload: Uint8Array, cfid: ClientFrameId = newClientFrameId(this.random)): void {
 		this.stats.frames++;
@@ -301,7 +342,7 @@ export class HostileDevice {
 	private async appendSealed(s: RelaySession, stream: StreamName, kind: "bodyUpdate" | "nsOps", content: Uint8Array, authorNsSeq = 0, frameNo = 0, land = false): Promise<void> {
 		const cfid = newClientFrameId(this.random);
 		const sealed = await sealFrame(this.crypto!, SIM_VAULT_ID, { stream, deviceId: HOSTILE_DEVICE_ID, clientFrameId: cfid, kind, authorNsSeq, flags: 0, frameNo, content });
-		if (land) this.unreceipted.set(cfid, { stream, payload: sealed.sealed });
+		if (land) this.unreceipted.set(cfid, { stream, payload: sealed.sealed, genuine: { keyEpoch: this.cryptoTop, content } });
 		this.append(s, stream, sealed.sealed, cfid);
 	}
 
@@ -387,16 +428,17 @@ export class HostileDevice {
 				if (this.unreceipted.size > 0 && (this.closed || this.resendDue)) {
 					if (this.resendDue && this.session && !this.closed) for (const [cfid, f] of this.unreceipted) this.session.append({ stream: f.stream, clientFrameId: cfid, payload: f.payload });
 					this.resendDue = false;
-					await this.connect(null);
+					await this.connect(this.reference());
 				}
+				await this.resealStale();
 				for (let i = 0; i < this.devs.length; i++) if (!this.isDown(i)) await this.releaseOn(i);
 			}
 		})().catch((e: unknown) => this.bad(`tick loop threw: ${e instanceof Error ? e.stack ?? e.message : String(e)}`)).finally(() => (this.loopEnded = true));
 	}
 
-	/** run.ts quiescence: a send it holds back or a frame it still resends (the run is not idle while it does). */
+	/** run.ts quiescence: a send it holds back or a frame it still resends or seals again (the run is not idle while it does). */
 	busy(): boolean {
-		return this.pending > 0 || this.unreceipted.size > 0;
+		return this.pending > 0 || this.unreceipted.size > 0 || this.staleLanded(this.reference()).length > 0;
 	}
 
 	/**
@@ -415,7 +457,9 @@ export class HostileDevice {
 				this.frozenSince.delete(key);
 				continue;
 			}
-			const live = (await c.repo.quarantineOf(r.stream)).filter((q) => !q.detail.startsWith("dismissed:"));
+			const held = await c.repo.quarantineOf(r.stream).catch(() => null);
+			if (held === null) return; // the engine stopped under us (a crash): the next tick retries
+			const live = held.filter((q) => !q.detail.startsWith("dismissed:"));
 			const hostile = (q: { deviceId: string }) => q.deviceId.startsWith(HOSTILE_PREFIX);
 			if (!live.some(hostile) || !live.every((q) => hostile(q) || READER_DEPENDENT.has(q.reason))) continue;
 			const now = this.clock.monotonic();
@@ -432,7 +476,8 @@ export class HostileDevice {
 			}
 			this.frozenSince.delete(key);
 			this.stats.released++;
-			const after = await c.repo.quarantineOf(r.stream);
+			const after = await c.repo.quarantineOf(r.stream).catch(() => null);
+			if (after === null) return;
 			let lost = 0;
 			for (const q of after) {
 				if (hostile(q) || !q.detail.startsWith("dismissed:") || !live.some((l) => l.seq === q.seq)) continue;

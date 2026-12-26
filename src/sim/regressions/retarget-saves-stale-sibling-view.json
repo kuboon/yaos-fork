@@ -1,0 +1,130 @@
+{
+	"seed": 151111591,
+	"config": {
+		"devices": 3,
+		"faults": {
+			"engineCrash": 3,
+			"appCrash": 2,
+			"commitCrash": 2,
+			"idbWipe": 1,
+			"idbLost": 1,
+			"offline": 4,
+			"ioFail": 2,
+			"background": 3,
+			"socketDrop": 4,
+			"relayRestart": 1,
+			"relayDrain": 1,
+			"httpFail": 1,
+			"dailyLimit": 0.5,
+			"epochReset": 0.3,
+			"clockSkew": 1,
+			"keyStoreLoss": 0,
+			"keyRoll": 0,
+			"revoke": 0,
+			"epochRestore": 0,
+			"hostileReplay": 0,
+			"hostileDowngrade": 0,
+			"blobStall": 0,
+			"blobSlow": 0,
+			"relaySubsLost": 0,
+			"suspendKill": 0,
+			"clone": 0,
+			"syncedConfig": 0,
+			"targetedDrop": 0,
+			"lostSend": 0,
+			"commitFail": 0,
+			"hostile": 0,
+			"conflictCrash": 0,
+			"floodRewrite": 0
+		},
+		"smallPrune": true,
+		"seed": 151111591
+	},
+	"minimizedPlan": [
+		{
+			"i": 23,
+			"gapMs": 141,
+			"user": {
+				"t": "type",
+				"dev": 2,
+				"view": 0.5930412460584193,
+				"pos": 0.6910147957969457,
+				"nl": true
+			}
+		},
+		{
+			"i": 25,
+			"gapMs": 589,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.025261088041588664
+			}
+		},
+		{
+			"i": 31,
+			"gapMs": 1157,
+			"user": {
+				"t": "open",
+				"dev": 1,
+				"file": 0.31725762668065727
+			}
+		},
+		{
+			"i": 136,
+			"gapMs": 0,
+			"user": {
+				"t": "attachDelete",
+				"dev": 1,
+				"file": 0.4142267191782594
+			}
+		},
+		{
+			"i": 137,
+			"gapMs": 320,
+			"canvas": {
+				"t": "cFileRef",
+				"dev": 1,
+				"file": 0.7458014264702797,
+				"node": 0.3163670711219311,
+				"pick": 0.8731548448558897
+			}
+		},
+		{
+			"i": 34,
+			"gapMs": 382,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.7550475120078772,
+				"pos": 0.8844503017608076,
+				"nl": false
+			}
+		},
+		{
+			"i": 35,
+			"gapMs": 1338,
+			"user": {
+				"t": "type",
+				"dev": 1,
+				"view": 0.12190700834617019,
+				"pos": 0.7397755603305995,
+				"nl": false
+			}
+		},
+		{
+			"i": 36,
+			"gapMs": 1,
+			"fault": {
+				"t": "idbLost",
+				"dev": 1
+			}
+		}
+	],
+	"label": "151111591-3d-DEFAULT_FAULTS-small",
+	"violations": [
+		"tokens: lost [B.35] (typed on B at step 35)",
+		"destroyed: [B.35] was on B:notes/seed0.md (save) and is gone"
+	],
+	"note": "a retarget saves only the newest dirty view"
+}

@@ -302,7 +302,7 @@ export interface FieldWrite {
 	/** Root fields: the canvas's lineage (LINEAGE_KEY) when written, null when it has none (an empty canvas's). */
 	readonly lineage?: string | null;
 	/**
-	 * Root fields: the doc the file was synced as when written (docIdOf; null: not synced yet). Another device's
+	 * The doc the file was synced as when written (docIdOf; null: not synced yet). Of a root field: another device's
 	 * rewrite of the whole canvas merged into the same doc replaces its lineage, and the write is still in that doc.
 	 */
 	readonly doc?: string | null;
@@ -318,6 +318,8 @@ export interface RecordDelete {
 	readonly saw: ReadonlyMap<string, string>;
 	/** The doc the file was synced as on the deleting device (null: not synced yet). */
 	readonly doc: string | null;
+	/** Made while the device's write gate was shut (§f.6): the engine merges no file until the vault key is settled. */
+	readonly gated?: boolean;
 }
 
 export interface RecordInfo {
@@ -344,6 +346,16 @@ export interface ReorderIntent {
 	readonly passed: readonly string[];
 	/** The doc the file was synced as on that device (null: not synced yet). */
 	readonly doc: string | null;
+}
+
+/** The siblings of the reordered node it does not sit above (front) / below (back) in a canvas with nodes `ids`. */
+export function orderAgainst(r: ReorderIntent, ids: readonly string[]): string[] {
+	const at = ids.indexOf(r.node);
+	if (at < 0) return [];
+	return r.siblings.filter((m) => {
+		const mi = ids.indexOf(m);
+		return mi >= 0 && (r.front ? at < mi : at > mi);
+	});
 }
 
 export interface CanvasStats {
@@ -380,10 +392,14 @@ export class CanvasOracle {
 	 * the copy's.
 	 */
 	readonly discardedRemovals = new Set<FieldWrite>();
+	/** Reorders of a device the user copied another vault over (clone fault), which no other device shows. */
+	readonly discardedReorders = new Set<ReorderIntent>();
 	/** Nodes / edges some external program sorted (no order intent holds for them afterwards). */
 	readonly sorted = new Set<string>();
 	/** IDB wipes that dropped the mirrors (device, time): the device's unsent ops are gone, deletes included. */
 	readonly wipes: { readonly dev: string; readonly atMs: number }[] = [];
+	/** The relay came back under a new epoch: every device matches its files to the restored docs by path (DESIGN §c.12). */
+	epochRestored = false;
 	/**
 	 * Records the user's copy of another device's vault over this one destroyed (clone fault): only the overwritten
 	 * device held them, on disk and in its store, and its store goes with the copy (identity-per-store §4 "Clone").
@@ -454,7 +470,8 @@ export interface CanvasActorWorld {
 interface PendingFix {
 	readonly id: number;
 	readonly dev: number;
-	readonly path: string;
+	/** Where the broken file is now: it follows the file's moves (another canvas may hold the same broken bytes). */
+	path: string;
 	readonly broken: string;
 	readonly full: string;
 	/** The file before the broken write (what the app still shows while it cannot load the file). */
@@ -463,6 +480,8 @@ interface PendingFix {
 	/** Records the intents of the completed save in the oracle. */
 	readonly commit: () => void;
 	timer: ReturnType<VirtualClock["setTimer"]> | null;
+	/** Stops following the file. */
+	readonly unfollow: () => void;
 }
 
 export function lineageOf(root: Readonly<Record<string, unknown>>): string | null {
@@ -515,6 +534,11 @@ export function docIdOf(d: SimDevice, path: string): string | null {
 	const key = pathKey(path);
 	for (const s of d.vrt?.rec?.ctx.store.synced.values() ?? []) if (s.pathKey === key && !s.fileGone) return s.docId;
 	return d.vrt?.port.view().remoteByPathKey.get(key) ?? null;
+}
+
+/** The device's engine writes nothing until the vault key is settled (online or not; the displayed phase says so only online). */
+function writeGateShut(d: SimDevice): boolean {
+	return (d.vrt?.log.c.keyring.status().keyMissing ?? null) !== null;
 }
 
 /** Text of the engine's resident canvas replica at `path` as it would project (null: not resident / invalid). */
@@ -822,6 +846,16 @@ export class CanvasWorld {
 				const r = this.oracle.record(o);
 				if (r?.deleted?.how === "record" && r.deleted.dev === d.name && r.deleted.doc === doc) r.deleted = { ...r.deleted, how: "file" };
 			}
+			// Nor is it when the doc's content has not reached this device at all (an epoch reset's winner of its re-created
+			// canvas, offline since; sweep seed 243833690).
+			if (body && !body.hasContent) {
+				for (const r of this.oracle.records.values()) if (r.deleted?.how === "record" && r.deleted.dev === d.name && r.deleted.doc === doc) r.deleted = { ...r.deleted, how: "file" };
+			}
+			// Nor is one made and still held behind a shut write gate (soak seed 819540692: B's epoch was revoked; it deleted
+			// an edge, then the canvas, before it had the new key).
+			if (writeGateShut(d)) {
+				for (const r of this.oracle.records.values()) if (r.deleted?.gated && r.deleted.how === "record" && r.deleted.dev === d.name && r.deleted.doc === doc) r.deleted = { ...r.deleted, how: "file" };
+			}
 			for (const text of seen) {
 				const m = readModel(text);
 				for (const n of m?.nodes ?? []) this.oracle.deleted(`n:${n.id as string}`, { dev: d.name, step, atMs, how: "file", saw: this.fieldsOf(n), doc: docIdOf(d, path) });
@@ -858,7 +892,7 @@ export class CanvasWorld {
 		const cur = path ? d.vault.textOf(path) : null;
 		const m = cur !== null ? readModel(cur) : null;
 		if (!path || !m) return `skip ${tag}: no readable canvas`;
-		if ([...this.fixes.values()].some((f) => f.dev === a.dev && f.path === path)) return `skip ${tag}: ${path} already broken`;
+		if (this.brokenAt(a.dev, path)) return `skip ${tag}: ${path} already broken`;
 		const r = new SeededRandom(a.seed);
 		// The save being made: a move of one node (or nothing on an empty canvas), committed when the save completes.
 		const target = m.nodes.length > 0 ? r.pick(m.nodes) : null;
@@ -925,26 +959,30 @@ export class CanvasWorld {
 		}
 		this.oracle.stats.broken++;
 		this.write(d, path, brokenText, a.by);
-		const fix: PendingFix = { id: ++this.fixIds, dev: a.dev, path, broken: brokenText, full, before: cur!, by: a.by, commit: () => commit.forEach((c) => c()), timer: null };
+		const fix: PendingFix = { id: ++this.fixIds, dev: a.dev, path, broken: brokenText, full, before: cur!, by: a.by, commit: () => commit.forEach((c) => c()), timer: null, unfollow: d.vault.onMove((from, to) => {
+			if (fix.path === from) fix.path = to;
+		}) };
 		this.fixes.set(fix.id, fix);
 		fix.timer = this.clock.setTimer(a.fixMs, () => this.complete(fix), "sim-canvas-fix");
 		return `${tag}(${a.by}) ${path} ${a.kind} (${brokenText.length} of ${full.length} chars), fixed in ${a.fixMs}ms`;
 	}
 
 	/**
-	 * The broken save completes where the broken bytes are now (a rename may have moved them). If they are gone (the
+	 * The broken save completes where the broken bytes are now (a rename may have moved them; never at the file of
+	 * another broken save with the same bytes, soak seed 2005113155). If they are gone (the
 	 * user deleted the broken file) the save is abandoned: its view closed with the file, and writing the old content
 	 * back would clobber whatever is at the path now.
 	 */
 	private complete(fix: PendingFix): void {
 		if (!this.fixes.delete(fix.id)) return;
 		if (fix.timer !== null) this.clock.clearTimer(fix.timer);
+		fix.unfollow();
 		const d = this.w.devs[fix.dev];
 		if (!d) return;
 		// The vault decodes text without a BOM (TextDecoder), as Obsidian does.
 		const broken = noBom(fix.broken);
 		let path: string | null = d.vault.textOf(fix.path) === broken ? fix.path : null;
-		if (path === null) for (const [p, text] of d.vault.snapshot()) if (p.endsWith(".canvas") && text === broken) path = p;
+		if (path === null) for (const [p, text] of d.vault.snapshot()) if (p.endsWith(".canvas") && text === broken && !this.brokenAt(fix.dev, p)) path = p;
 		if (path === null) {
 			this.oracle.stats.abandoned++;
 			this.opts.trace?.(`canvas ${d.name} broken save of ${fix.path} abandoned (file gone)`);
@@ -954,6 +992,10 @@ export class CanvasWorld {
 		this.opts.trace?.(`canvas ${d.name} broken save of ${fix.path} completed at ${path}`);
 		fix.commit();
 		this.write(d, path, fix.full, fix.by);
+	}
+
+	private brokenAt(dev: number, path: string): boolean {
+		return [...this.fixes.values()].some((f) => f.dev === dev && f.path === path);
 	}
 
 	/** Heal: every broken save completes now. */
@@ -974,9 +1016,9 @@ export class CanvasWorld {
 		for (const n of nodes) {
 			const rec = `n:${n.id as string}`;
 			for (const t of tokensIn(typeof n.text === "string" ? n.text : "")) this.w.ledger.deleted(t);
-			this.oracle.deleted(rec, { dev: d.name, step, atMs, how: "record", saw: this.fieldsOf(n), doc: docIdOf(d, path) });
+			this.oracle.deleted(rec, { dev: d.name, step, atMs, how: "record", saw: this.fieldsOf(n), doc: docIdOf(d, path), gated: writeGateShut(d) });
 		}
-		for (const e of edges) this.oracle.deleted(`e:${e.id as string}`, { dev: d.name, step, atMs, how: "record", saw: this.fieldsOf(e), doc: docIdOf(d, path) });
+		for (const e of edges) this.oracle.deleted(`e:${e.id as string}`, { dev: d.name, step, atMs, how: "record", saw: this.fieldsOf(e), doc: docIdOf(d, path), gated: writeGateShut(d) });
 	}
 
 	// --- link updates (Obsidian's rename of a note) ----------------------------
@@ -994,16 +1036,18 @@ export class CanvasWorld {
 	/**
 	 * The user copies another device's vault over `dst` (clone fault, before the copy): what only dst held, on disk or
 	 * in its engine, goes with its disk and its store. Records no other device holds are copied away, dst's field
-	 * writes and removals no other device shows are discarded, and its unsent deletes and reorders go as with a wipe.
+	 * writes, removals and reorders no other device shows are discarded, and its unsent deletes go as with a wipe.
 	 */
 	copiedOver(dst: SimDevice, others: readonly SimDevice[]): void {
 		const recs = new Set<string>();
 		const held = new Set<string>();
+		const orders: string[][] = [];
 		for (const o of others) {
 			for (const path of canvasFiles(o)) {
 				for (const text of [o.vault.textOf(path) ?? "", engineCanvasText(o, path) ?? ""]) {
 					const m = readModel(text);
 					if (!m) continue;
+					orders.push(m.nodes.map((n) => n.id as string));
 					for (const k of Object.keys(m.root)) held.add(`root|${k}|${key(m.root[k]!)}`);
 					for (const [kind, list] of [["n", m.nodes], ["e", m.edges]] as const) {
 						for (const x of list) {
@@ -1023,6 +1067,9 @@ export class CanvasWorld {
 		for (const [k, w] of this.oracle.writes) if (w.dev === dst.name && !held.has(k)) this.oracle.discarded.add(k);
 		for (const [k, list] of this.oracle.removals) {
 			for (const r of list) if (r.dev === dst.name && !held.has(`removal|${k}|${r.atMs}|${r.dev}`)) this.oracle.discardedRemovals.add(r);
+		}
+		for (const r of this.oracle.reorders) {
+			if (r.dev === dst.name && !orders.some((ids) => ids.includes(r.node) && orderAgainst(r, ids).length === 0)) this.oracle.discardedReorders.add(r);
 		}
 		this.oracle.wiped(dst.name, this.clock.now());
 	}
@@ -1056,7 +1103,7 @@ export class CanvasWorld {
 			const saw = obj[field] === undefined ? ABSENT : key(obj[field]);
 			if (value === undefined) delete obj[field];
 			else obj[field] = value;
-			o.write({ rec, field, value: value === undefined ? ABSENT : key(value), saw, dev: d.name, step, path, atMs: this.clock.now(), ...(rec === "root" ? { lineage: lineageOf(m.root), doc: docIdOf(d, path) } : {}) });
+			o.write({ rec, field, value: value === undefined ? ABSENT : key(value), saw, dev: d.name, step, path, atMs: this.clock.now(), doc: docIdOf(d, path), ...(rec === "root" ? { lineage: lineageOf(m.root) } : {}) });
 		};
 		const node = (pick: number) => pickOf(m.nodes, this.recPick(pick));
 		let what: string;

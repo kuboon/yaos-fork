@@ -155,6 +155,7 @@ export class SimVault implements VaultPort {
 	private readonly folders = new Map<string, string>();
 	private readonly listeners = new Set<(event: VaultEvent) => void>();
 	private readonly reloadListeners = new Set<(path: string) => void>();
+	private readonly moveListeners = new Set<(from: string, to: string) => void>();
 	private lastEventDue = 0;
 	private eventsInFlight = 0;
 	readonly history: VersionRecord[] = [];
@@ -292,6 +293,15 @@ export class SimVault implements VaultPort {
 	onReload(listener: (path: string) => void): Unsubscribe {
 		this.reloadListeners.add(listener);
 		return () => this.reloadListeners.delete(listener);
+	}
+
+	/**
+	 * Sim-only: a file moved, at once: Obsidian changes the TFile's path within vault.rename, whatever watcher events are
+	 * still queued ahead of the `rename` event, and an open view's file is that TFile.
+	 */
+	onMove(listener: (from: string, to: string) => void): Unsubscribe {
+		this.moveListeners.add(listener);
+		return () => this.moveListeners.delete(listener);
 	}
 
 	// --- actors (user through Obsidian, external app) -------------------------
@@ -498,6 +508,7 @@ export class SimVault implements VaultPort {
 		f.path = to;
 		f.version++;
 		this.files.set(this.key(to), f);
+		for (const l of [...this.moveListeners]) l(old, to);
 		this.emit({ t: "rename", from: old, to, stat: this.stamp(f) }, "user");
 		return f;
 	}
